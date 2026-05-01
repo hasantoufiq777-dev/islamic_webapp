@@ -1197,42 +1197,80 @@ async function loadTafsir() {
     tafsirContent.innerHTML = '<div class="empty-state">লোড হচ্ছে...</div>';
 
     try {
-        // Fetch ayah with Bangla translation
-        const ayahRes = await fetch(`https://api.quran.com/api/v4/quran/verses/uthmani?chapter_number=${surahNum}&verse_number=${ayahNum}`);
-        const ayahData = await ayahRes.json();
-        const ayah = ayahData.verses[0];
-        
-        // Fetch Bangla translation
-        const translationRes = await fetch(`https://api.quran.com/api/v4/quran/translations/143?chapter_number=${surahNum}&verse_number=${ayahNum}`);
-        const translationData = await translationRes.json();
-        const translation = translationData.translations[0];
+        const ayahKey = `${surahNum}:${ayahNum}`;
 
-        // Fetch Tafsir (Abu Bakr Zakaria - if available in Bangla)
-        const tafsirRes = await fetch(`https://api.quran.com/api/v4/tafsirs/169?chapter_number=${surahNum}&verse_number=${ayahNum}`);
+        const [ayahRes, translationRes, tafsirRes] = await Promise.all([
+            fetch(`https://api.alquran.cloud/v1/ayah/${ayahKey}/quran-uthmani`),
+            fetch(`https://api.alquran.cloud/v1/ayah/${ayahKey}/bn.bengali`),
+            fetch(`https://api.alquran.cloud/v1/ayah/${ayahKey}/ar.muyassar`),
+        ]);
+
+        const ayahData = await ayahRes.json();
+        const translationData = await translationRes.json();
         const tafsirData = await tafsirRes.json();
-        const tafsirText = tafsirData.tafsirs && tafsirData.tafsirs[0] ? tafsirData.tafsirs[0].text : null;
+
+        const ayah = ayahData.data;
+        const translation = translationData.data;
+        const tafsirText = tafsirData.data ? tafsirData.data.text : null;
 
         if (!ayah) {
             tafsirContent.innerHTML = '<div class="empty-state">আয়াত খুঁজে পাওয়া যায়নি।</div>';
             return;
         }
 
-        const tafsirHtml = tafsirText
-            ? `<div class="tafsir-source-block">
+        let tafsirHtml = '';
+
+        if (tafsirText) {
+            tafsirHtml = `<div class="tafsir-source-block">
                     <h4>তাফসীর</h4>
                     <p>${tafsirText}</p>
-                </div>`
-            : '<div class="empty-state">তাফসীর উপলব্ধ নেই।</div>';
+                </div>`;
+        } else {
+            // Fallback: try to fetch and parse HadithBD tafsir page and extract the ayah block
+            try {
+                const hadithUrl = buildHadithbdTafsirUrl(surahNum, ayahNum);
+                const pageRes = await fetch(hadithUrl);
+                const pageText = await pageRes.text();
+                const block = extractHadithbdAyahBlock(pageText, surahNum, ayahNum);
+                if (block && (block.tafsirParagraphs && block.tafsirParagraphs.length > 0)) {
+                    const paragraphsHtml = block.tafsirParagraphs.map(p => `
+                        <div class="tafsir-source-block">
+                            <h4>${p.source}</h4>
+                            <p>${p.text}</p>
+                        </div>
+                    `).join('');
+
+                    tafsirHtml = `
+                        <div class="tafsir-source-block">
+                            <h4>তাফসীর (HadithBD)</h4>
+                        </div>
+                        ${paragraphsHtml}
+                        <p class="tafsir-source-note">উৎস: <a href="${block.sourceUrl}" target="_blank" rel="noopener noreferrer">HadithBD</a></p>
+                    `;
+                } else if (block && block.translations && block.translations.length > 0) {
+                    tafsirHtml = `<div class="tafsir-source-block">
+                        <h4>তাফসীর (উৎসে সারসংক্ষেপ)</h4>
+                        <p>${block.translations.join(' | ')}</p>
+                        <p class="tafsir-source-note">উৎস: <a href="${block.sourceUrl}" target="_blank" rel="noopener noreferrer">HadithBD</a></p>
+                    </div>`;
+                } else {
+                    tafsirHtml = '<div class="empty-state">তাফসীর উপলব্ধ নেই।</div>';
+                }
+            } catch (e) {
+                console.warn('HadithBD fallback failed:', e);
+                tafsirHtml = '<div class="empty-state">তাফসীর উপলব্ধ নেই।</div>';
+            }
+        }
 
         tafsirContent.innerHTML = `
             <div class="tafsir-card">
                 <div class="tafsir-ayah-ref">
                     <strong>সূরা ${surahNum} • আয়াত ${ayahNum}</strong>
                 </div>
-                <p class="tafsir-source-note">তাফসীর উৎস: Quran.com</p>
-                <div class="tafsir-ayah-text" dir="rtl">${ayah.text_uthmani || ''}</div>
+                <p class="tafsir-source-note">তাফসীর উৎস: alQuran.cloud</p>
+                <div class="tafsir-ayah-text" dir="rtl">${ayah.text || ''}</div>
                 <div class="tafsir-translation-list">
-                    <div class="tafsir-translation-line">${translation.text || 'অনুবাদ পাওয়া যায়নি।'}</div>
+                    <div class="tafsir-translation-line">${translation?.text || 'অনুবাদ পাওয়া যায়নি।'}</div>
                 </div>
                 <div class="tafsir-source-list">
                     ${tafsirHtml}
@@ -1251,6 +1289,83 @@ async function loadTafsir() {
 // ========================================
 // FAQ
 // ========================================
+
+async function translateTafsir() {
+    const tafsirContent = document.getElementById('tafsirContent');
+
+    if (!tafsirContent) return;
+
+    // gather paragraphs inside source blocks (only tafsir, not verse)
+    const paras = Array.from(tafsirContent.querySelectorAll('.tafsir-source-list .tafsir-source-block p'))
+        .filter(p => p.textContent && p.textContent.trim().length > 0);
+
+    if (paras.length === 0) {
+        showNotification('কোন তাফসীর পাঠ উপলব্ধ নেই অনুবাদের জন্য।');
+        return;
+    }
+
+    // translate using MyMemory API (free, no API key required)
+    const origBtn = document.getElementById('tafsirTranslateBtn');
+    if (origBtn) { origBtn.disabled = true; origBtn.textContent = 'অনুবাদ হচ্ছে...'; }
+
+    try {
+        for (const p of paras) {
+            const arabicText = p.textContent.trim();
+            
+            // Split text into chunks under 500 chars (MyMemory free limit)
+            const chunks = [];
+            const MAX_CHUNK_SIZE = 450; // slightly under 500 for safety
+            let currentChunk = '';
+            const sentences = arabicText.split(/(?<=[.!?؟۔])\s+/);
+            
+            for (const sentence of sentences) {
+                if ((currentChunk + sentence).length > MAX_CHUNK_SIZE) {
+                    if (currentChunk) chunks.push(currentChunk);
+                    currentChunk = sentence;
+                } else {
+                    currentChunk += (currentChunk ? ' ' : '') + sentence;
+                }
+            }
+            if (currentChunk) chunks.push(currentChunk);
+            
+            // Translate each chunk and combine results
+            const translations = [];
+            for (const chunk of chunks) {
+                try {
+                    const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(chunk)}&langpair=ar|bn`;
+                    const res = await fetch(url);
+                    const data = await res.json();
+                    if (data && data.responseData && data.responseData.translatedText) {
+                        translations.push(data.responseData.translatedText);
+                    }
+                } catch (e) {
+                    console.error('Chunk translation failed:', e);
+                }
+            }
+            
+            if (translations.length > 0) {
+                const fullTranslation = translations.join(' ');
+                const existing = p.parentElement.querySelector('.tafsir-translated-bn');
+                if (existing) existing.remove();
+                const div = document.createElement('div');
+                div.className = 'tafsir-translated-bn';
+                div.style.marginTop = '8px';
+                div.style.padding = '8px';
+                div.style.background = '#f0f7f0';
+                div.style.borderLeft = '4px solid #4CAF50';
+                div.textContent = fullTranslation;
+                p.parentElement.appendChild(div);
+            }
+        }
+        showNotification('তাফসীর অনুবাদ করা হয়েছে।');
+    } catch (err) {
+        console.error('Translation failed', err);
+        showNotification('অনুবাদ ব্যর্থ হয়েছে: ' + (err.message || 'ত্রুটি'));
+    } finally {
+        const btn = document.getElementById('tafsirTranslateBtn');
+        if (btn) { btn.disabled = false; btn.textContent = 'অনুবাদ করুন'; }
+    }
+}
 
 function setupFAQ() {
     document.querySelectorAll('.faq-question').forEach(btn => {
