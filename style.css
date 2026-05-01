@@ -48,11 +48,14 @@
 
 /* Dark Mode */
 body.dark-mode {
-    --bg-primary: #1E1E1E;
-    --bg-secondary: #2D2D2D;
-    --text-primary: #E8E8E8;
-    --text-secondary: #B0B0B0;
-    --border-color: #424242;
+    --bg-primary: #0F1712;
+    --bg-secondary: #16211A;
+    --text-primary: #F3F7F4;
+    --text-secondary: #C8D3CB;
+    --border-color: #2E3C32;
+    --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.28);
+    --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.35);
+    --shadow-lg: 0 12px 34px rgba(0, 0, 0, 0.45);
 }
 
 /* ========================================
@@ -72,9 +75,18 @@ html {
 body {
     font-family: var(--font-main);
     background-color: var(--bg-primary);
+    background-image: radial-gradient(circle at top, rgba(212, 175, 55, 0.05), transparent 32%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.02), transparent 18%);
     color: var(--text-primary);
     line-height: 1.6;
     transition: var(--transition);
+    color-scheme: light;
+}
+
+body.dark-mode {
+    background-image: radial-gradient(circle at top, rgba(212, 175, 55, 0.08), transparent 32%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent 20%);
+    color-scheme: dark;
 }
 
 /* ========================================
@@ -103,6 +115,14 @@ h3 {
 p {
     color: var(--text-secondary);
     margin-bottom: var(--spacing-sm);
+}
+
+body.dark-mode a {
+    color: #8CD79A;
+}
+
+body.dark-mode a:hover {
+    color: #B0E4BB;
 }
 
 a {
@@ -252,6 +272,11 @@ select.input-field {
     gap: var(--spacing-md);
 }
 
+body.dark-mode .navbar {
+    background: linear-gradient(135deg, #0D3B1D, #174A28 58%, #203A2C);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
+}
+
 .navbar-logo {
     display: flex;
     align-items: center;
@@ -311,6 +336,15 @@ select.input-field {
     background: rgba(255, 255, 255, 0.3);
 }
 
+body.dark-mode .theme-toggle {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+body.dark-mode .theme-toggle:hover {
+    background: rgba(255, 255, 255, 0.16);
+}
+
 .auth-btn {
     background: var(--gold);
     color: var(--text-dark);
@@ -358,6 +392,11 @@ select.input-field {
     overflow: hidden;
     border-radius: 12px;
     margin-bottom: var(--spacing-lg);
+}
+
+body.dark-mode .hero-banner {
+    background: linear-gradient(135deg, #14381E, #1F5C30 48%, #244636);
+    box-shadow: var(--shadow-lg);
 }
 
 .hero-background {
@@ -416,6 +455,19 @@ select.input-field {
     margin-bottom: var(--spacing-sm);
 }
 
+body.dark-mode .section-header h1,
+body.dark-mode .card-header h2,
+body.dark-mode .bookmarks-section h3,
+body.dark-mode .detail-card h3,
+body.dark-mode .payment-methods h3,
+body.dark-mode .premium-features h3,
+body.dark-mode .faq-section h3,
+body.dark-mode .plan-card h3,
+body.dark-mode .feature h4,
+body.dark-mode .about-card h3 {
+    color: #D7F2DE;
+}
+
 /* ========================================
    CARDS
    ======================================== */
@@ -427,6 +479,18 @@ select.input-field {
     padding: var(--spacing-md);
     transition: var(--transition);
     box-shadow: var(--shadow-sm);
+}
+
+body.dark-mode .card,
+body.dark-mode .plan-card,
+body.dark-mode .tool-card,
+body.dark-mode .about-card,
+body.dark-mode .testimonial-card,
+body.dark-mode .faq-item,
+body.dark-mode .modal-content {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.015)), var(--bg-secondary);
+    border-color: rgba(141, 171, 151, 0.18);
+    box-shadow: var(--shadow-md);
 }
 
 .card:hover {
@@ -528,6 +592,17 @@ select.input-field {
     text-align: right;
     color: var(--medium-gray);
     font-size: 0.9rem;
+}
+
+body.dark-mode .hadith-reference,
+body.dark-mode .price-period,
+body.dark-mode .features-list li,
+body.dark-mode .about-card li,
+body.dark-mode .dua-category,
+body.dark-mode .clock-label,
+body.dark-mode .prayer-status,
+body.dark-mode .footer-bottom p {
+    color: #AFC0B6;
 }
 
 /* Tasbih Card */
@@ -719,6 +794,21 @@ select.input-field {
     margin-bottom: var(--spacing-lg);
 }
 
+body.dark-mode .input-field,
+body.dark-mode .city-select,
+body.dark-mode .faq-question,
+body.dark-mode .tab-btn,
+body.dark-mode .modal-content input,
+body.dark-mode .modal-content textarea {
+    background-color: rgba(255, 255, 255, 0.04);
+    color: var(--text-primary);
+    border-color: rgba(141, 171, 151, 0.2);
+}
+
+body.dark-mode .input-field::placeholder {
+    color: #8C9A91;
+}
+
 .quran-content {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -774,6 +864,13 @@ select.input-field {
     color: var(--text-secondary);
     line-height: 1.8;
     margin-bottom: var(--spacing-md);
+}
+
+body.dark-mode .bangla-translation,
+body.dark-mode .tafsir-source-block p,
+body.dark-mode .tafsir-translation-line,
+body.dark-mode .tafsir-source-note {
+    color: #D4DED8;
 }
 
 .ayah-actions {
@@ -856,6 +953,14 @@ select.input-field {
     direction: rtl;
 }
 
+body.dark-mode .tafsir-ayah-text,
+body.dark-mode .arabic-text,
+body.dark-mode .arabic,
+body.dark-mode .tafsir-arabic {
+    color: #D6F2DB;
+    background: rgba(34, 85, 47, 0.28);
+}
+
 .tafsir-translation-list,
 .tafsir-source-list {
     display: flex;
@@ -871,6 +976,16 @@ select.input-field {
     padding: var(--spacing-sm) var(--spacing-md);
     color: var(--text-primary);
     font-family: var(--font-bangla);
+}
+
+body.dark-mode .tafsir-translation-line,
+body.dark-mode .tafsir-source-block {
+    background: rgba(255, 255, 255, 0.03);
+}
+
+body.dark-mode .tafsir-source-block h4,
+body.dark-mode .tafsir-translation-line {
+    color: var(--text-primary);
 }
 
 .tafsir-source-block {
@@ -902,6 +1017,10 @@ select.input-field {
     box-shadow: var(--shadow-md);
 }
 
+body.dark-mode .tafsir-card {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.015)), var(--bg-secondary);
+}
+
 .tafsir-ayah-ref {
     background: linear-gradient(135deg, var(--primary-green), var(--light-green));
     color: var(--white);
@@ -911,6 +1030,10 @@ select.input-field {
     font-size: 1.2rem;
     font-weight: 700;
     margin-bottom: var(--spacing-lg);
+}
+
+body.dark-mode .tafsir-ayah-ref {
+    background: linear-gradient(135deg, #1A5C30, #2A7A43);
 }
 
 .tafsir-arabic {
@@ -1438,6 +1561,11 @@ select.input-field {
     justify-content: center;
 }
 
+body.dark-mode .modal {
+    background: rgba(3, 8, 5, 0.72);
+    backdrop-filter: blur(8px);
+}
+
 .modal.active {
     display: flex;
 }
@@ -1526,6 +1654,10 @@ select.input-field {
     color: var(--white);
     padding: var(--spacing-lg) var(--spacing-md);
     margin-top: var(--spacing-xl);
+}
+
+body.dark-mode .footer {
+    background: linear-gradient(135deg, #0D3B1D, #174A28 55%, #1F3E2D);
 }
 
 .footer-content {
