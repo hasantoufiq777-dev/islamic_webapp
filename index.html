@@ -3,588 +3,594 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Bangla Islamic Daily Assistant - প্রতিদিনের ইসলামী সহায়ক">
-    <meta name="theme-color" content="#1B5E20">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <title>Bangla Islamic Daily Assistant | ইসলামী সহায়ক</title>
+    <meta name="description" content="Islamic Assistant - দৈনন্দিন ইসলামী কর্মক্ষেত্র">
+    <meta name="theme-color" content="#10B981">
+    <title>Islamic Assistant</title>
     <link rel="stylesheet" href="style.css">
-    <link href="https://fonts.googleapis.com/css2?family=Nikah:wght@400;700&family=Poppins:wght@300;400;500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+Bengali:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
-    <!-- Navigation Bar -->
-    <nav class="navbar">
-        <div class="navbar-container">
-            <div class="navbar-logo">
-                <span class="logo-icon">☪️</span>
-                <span class="logo-text">Islamic<br><small>সহায়ক</small></span>
-            </div>
-            <div class="nav-links">
-                <a href="#home" class="nav-link active">হোম</a>
-                <a href="#prayer" class="nav-link">নামাজ</a>
-                <a href="#quran" class="nav-link">কোরআন</a>
-                <a href="#dua" class="nav-link">দোয়া</a>
-                <a href="#premium" class="nav-link">প্রিমিয়াম</a>
-            </div>
-            <div class="nav-controls">
-                <button class="theme-toggle" id="themeToggle" title="Dark/Light Mode">🌙</button>
-                <button class="auth-btn" id="authBtn">লগইন</button>
-            </div>
-        </div>
-    </nav>
-
-    <!-- Main Container -->
-    <main class="main-container">
-        <!-- HOME SECTION -->
-        <section id="home" class="section home-section">
-            <!-- Hero Banner -->
-            <div class="hero-banner">
-                <div class="hero-content">
-                    <h1 class="hero-title">আস্সালামু আলাইকুম</h1>
-                    <p class="hero-subtitle">আপনার দৈনন্দিন ইসলামী সঙ্গী</p>
-                    <p id="hijriDate" class="hijri-date"></p>
+    <div class="app-layout">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-brand">
+                <span class="brand-icon">☪</span>
+                <div class="brand-details">
+                    <span class="brand-name">Islamic Assistant</span>
+                    <span class="brand-version">v1.1 Enterprise</span>
                 </div>
-                <div class="hero-background"></div>
             </div>
+            
+            <nav class="sidebar-nav">
+                <a href="#dashboard" class="nav-item active" data-section="dashboard">
+                    <span class="nav-icon">📊</span>
+                    <span class="nav-label">ড্যাশবোর্ড</span>
+                </a>
+                <a href="#prayer-tracker" class="nav-item" data-section="prayer-tracker">
+                    <span class="nav-icon">📅</span>
+                    <span class="nav-label">নামাজ ট্র্যাকার</span>
+                </a>
+                <a href="#quran-workspace" class="nav-item" data-section="quran-workspace">
+                    <span class="nav-icon">📖</span>
+                    <span class="nav-label">কোরআন ও তাফসীর</span>
+                </a>
+                <a href="#dua-library" class="nav-item" data-section="dua-library">
+                    <span class="nav-icon">🤲</span>
+                    <span class="nav-label">দোয়া লাইব্রেরি</span>
+                </a>
+                <a href="#tasbih-counter" class="nav-item" data-section="tasbih-counter">
+                    <span class="nav-icon">📿</span>
+                    <span class="nav-label">তাসবীহ কাউন্টার</span>
+                </a>
+                <a href="#zakat-ledger" class="nav-item" data-section="zakat-ledger">
+                    <span class="nav-icon">💰</span>
+                    <span class="nav-label">জাকাত লেজার</span>
+                </a>
+                <a href="#reflections-list" class="nav-item" data-section="reflections-list">
+                    <span class="nav-icon">💡</span>
+                    <span class="nav-label">আমার অনুধাবন</span>
+                </a>
+                <a href="#settings" class="nav-item" data-section="settings">
+                    <span class="nav-icon">⚙️</span>
+                    <span class="nav-label">সেটিংস</span>
+                </a>
+            </nav>
 
-            <!-- Dashboard Grid -->
-            <div class="dashboard">
-                <!-- Daily Verse Card -->
-                <div class="card verse-card">
-                    <div class="card-header">
-                        <h2>📖 আজকের কোরআন</h2>
-                        <button class="refresh-btn" data-target="dailyVerse">↻</button>
-                    </div>
-                    <div class="verse-content" id="dailyVerse">
-                        <p class="arabic">الحمد لله رب العالمين</p>
-                        <p class="bangla">সমস্ত প্রশংসা বিশ্ব পালক আল্লাহর জন্য</p>
-                    </div>
-                </div>
-
-                <!-- Prayer Times Card -->
-                <div class="card prayer-card">
-                    <div class="card-header">
-                        <h2>🕌 পরবর্তী নামাজ</h2>
-                        <select id="citySelect" class="city-select">
-                            <option value="dhaka">ঢাকা</option>
-                            <option value="chittagong">চট্টগ্রাম</option>
-                            <option value="sylhet">সিলেট</option>
-                            <option value="khulna">খুলনা</option>
-                        </select>
-                    </div>
-                    <div id="nextPrayerCountdown" class="prayer-countdown">
-                        <div class="countdown-item">
-                            <span class="prayer-name">ফজর</span>
-                            <span class="prayer-time">05:30</span>
-                        </div>
-                    </div>
-                    <button class="btn btn-secondary" onclick="openPrayerTimes()">সম্পূর্ণ সময়সূচী</button>
-                </div>
-
-                <!-- Daily Hadith Card -->
-                <div class="card hadith-card">
-                    <div class="card-header">
-                        <h2>📜 আজকের হাদিস</h2>
-                        <button class="refresh-btn" data-target="dailyHadith">↻</button>
-                    </div>
-                    <div class="hadith-content" id="dailyHadith">
-                        <p class="hadith-text">রাসূলুল্লাহ (সা) বলেছেন: সবচেয়ে ভালো আমল হল আল্লাহর জন্য ভালোবাসা এবং তাঁর জন্য বিদ্বেষ করা।</p>
-                        <p class="hadith-reference">— বর্ণিত হয়েছে</p>
+            <div class="sidebar-footer">
+                <div class="user-profile" id="userProfileWidget">
+                    <div class="user-avatar" id="userAvatar">G</div>
+                    <div class="user-info">
+                        <span class="user-name" id="profileName">অতিথি ব্যবহারকারী</span>
+                        <span class="user-role" id="profileRole">ফ্রি সংস্করণ</span>
                     </div>
                 </div>
+                <button class="auth-action-btn" id="sidebarAuthBtn">লগইন করুন</button>
+            </div>
+        </aside>
 
-                <!-- Tasbih Counter Card -->
-                <div class="card tasbih-card">
-                    <div class="card-header">
-                        <h2>📿 তাসবীহ গণনা</h2>
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- Global Top Bar -->
+            <header class="top-bar">
+                <div class="top-bar-left">
+                    <button class="mobile-toggle" id="mobileToggle" aria-label="Toggle Sidebar">☰</button>
+                    <h1 class="page-title" id="pageTitle">ড্যাশবোর্ড</h1>
+                </div>
+                <div class="top-bar-right">
+                    <div class="date-widget">
+                        <span id="gregorianDateStr" class="gregorian-date">-</span>
+                        <span class="date-separator">•</span>
+                        <span id="hijriDateStr" class="hijri-date">-</span>
                     </div>
-                    <div class="tasbih-counter">
-                        <div class="counter-display" id="tasbihCount">0</div>
-                        <div class="tasbih-buttons">
-                            <button class="btn btn-large" id="tasbihBtn">ট্যাপ করুন</button>
-                            <button class="btn btn-danger" id="resetTasbih">রিসেট</button>
-                        </div>
-                    </div>
+                    <select id="globalCitySelect" class="city-selector">
+                        <option value="dhaka">ঢাকা</option>
+                        <option value="chittagong">চট্টগ্রাম</option>
+                        <option value="sylhet">সিলেট</option>
+                        <option value="khulna">খুলনা</option>
+                        <option value="rajshahi">রাজশাহী</option>
+                        <option value="barisal">বরিশাল</option>
+                    </select>
+                    <button class="theme-toggle-btn" id="themeToggleBtn" title="থিম পরিবর্তন">🌙</button>
                 </div>
+            </header>
 
-                <!-- Islamic Quote Card -->
-                <div class="card quote-card">
-                    <div class="card-header">
-                        <h2>✨ আজকের উদ্ধৃতি</h2>
-                        <button class="refresh-btn" data-target="dailyQuote">↻</button>
-                    </div>
-                    <div class="quote-content" id="dailyQuote">
-                        <p class="quote-text">"আল্লাহ যাদের ভালোবাসেন, তারা কখনো হারায় না, আর যারা আল্লাহকে হারায়, তারা সবকিছু হারায়।"</p>
-                    </div>
-                </div>
-
-                <!-- Premium CTA Card -->
-                <div class="card premium-cta">
-                    <div class="card-header">
-                        <h2>👑 প্রিমিয়াম সুবিধা</h2>
-                    </div>
-                    <ul class="benefits-list">
-                        <li>✓ বিজ্ঞাপন মুক্ত অভিজ্ঞতা</li>
-                        <li>✓ উন্নত তাফসীর</li>
-                        <li>✓ পরিবার পরিকল্পনা</li>
-                    </ul>
-                    <button class="btn btn-premium" onclick="openPremium()">প্রিমিয়াম আনলক করুন</button>
-                </div>
-            </div>
-        </section>
-
-        <!-- PRAYER TIMES SECTION -->
-        <section id="prayer" class="section prayer-section">
-            <div class="section-header">
-                <h1>🕌 নামাজের সময়সূচী</h1>
-                <p>বাংলাদেশের শহরগুলির জন্য নির্ভুল নামাজের সময়</p>
-            </div>
-
-            <div class="city-selector">
-                <select id="prayerCityInput" class="input-field">
-                    <option value="dhaka">ঢাকা</option>
-                    <option value="chittagong">চট্টগ্রাম</option>
-                    <option value="sylhet">সিলেট</option>
-                    <option value="khulna">খুলনা</option>
-                    <option value="rajshahi">রাজশাহী</option>
-                    <option value="barisal">বরিশাল</option>
-                </select>
-                <div id="citySuggestions" class="suggestions"></div>
-            </div>
-
-            <!-- Realtime Clock -->
-            <div class="realtime-clock">
-                <div class="clock-display" id="realtimeClock">00:00:00</div>
-                <div class="clock-label">বাংলাদেশ সময়</div>
-            </div>
-
-            <div id="prayerTimesContainer" class="prayer-times-grid">
-                <div class="prayer-time-card">
-                    <div class="prayer-header">ফজর</div>
-                    <div class="prayer-time-display" id="fajrTime">05:30</div>
-                    <div class="prayer-status">পরবর্তী প্রধান নামাজ</div>
-                </div>
-                <div class="prayer-time-card">
-                    <div class="prayer-header">যোহর</div>
-                    <div class="prayer-time-display" id="dhuhrTime">12:30</div>
-                </div>
-                <div class="prayer-time-card">
-                    <div class="prayer-header">আসর</div>
-                    <div class="prayer-time-display" id="asrTime">16:30</div>
-                </div>
-                <div class="prayer-time-card">
-                    <div class="prayer-header">মাগরিব</div>
-                    <div class="prayer-time-display" id="maghribTime">18:45</div>
-                </div>
-                <div class="prayer-time-card">
-                    <div class="prayer-header">ইশা</div>
-                    <div class="prayer-time-display" id="ishaTime">20:00</div>
-                </div>
-            </div>
-
-            <div class="prayer-details">
-                <div class="detail-card">
-                    <h3>আপনার অবস্থান</h3>
-                    <p id="userLocation">ঢাকা, বাংলাদেশ</p>
-                </div>
-                <div class="detail-card">
-                    <h3>পরবর্তী নামাজ</h3>
-                    <p id="nextPrayerInfo">ফজর - 5 ঘণ্টা পরে</p>
-                </div>
-            </div>
-        </section>
-
-        <!-- QURAN SECTION -->
-        <section id="quran" class="section quran-section">
-            <div class="section-header">
-                <h1>📖 কোরআন শরীফ</h1>
-                <p>সূরা এবং আয়াত নির্বাচন করুন</p>
-            </div>
-
-            <div class="quran-controls">
-                <select id="surahSelect" class="input-field">
-                    <option value="">সূরা নির্বাচন করুন</option>
-                    <!-- Surah options will be populated dynamically via script.js (Quran API) -->
-                </select>
-            </div>
-
-            <div class="quran-content">
-                <div class="quran-viewer" id="quranViewer">
-                    <div class="ayah-card">
-                        <div class="ayah-number">1:1</div>
-                        <p class="arabic-text">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</p>
-                        <p class="bangla-translation">পরম করুণাময় অতি দয়াশীল আল্লাহর নামে শুরু করছি</p>
-                        <div class="ayah-actions">
-                            <button class="icon-btn bookmark-btn" title="বুকমার্ক">🔖</button>
-                            <button class="icon-btn share-btn" title="শেয়ার করুন">↗️</button>
-                            <button class="icon-btn audio-btn" title="শুনুন">🔊</button>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="bookmarks-section">
-                    <h3>📚 আমার বুকমার্ক</h3>
-                    <div id="bookmarksList" class="bookmarks-list">
-                        <p class="empty-state">কোনো বুকমার্ক নেই। একটি আয়াত বুকমার্ক করুন</p>
-                    </div>
-                </div>
-            </div>
-        </section>
-        <!-- TAFSIR SECTION -->
-        <section id="tafsir" class="section tafsir-section">
-            <div class="section-header">
-                <h1>📚 তাফসীর শরীফ</h1>
-                <p>বিশ্বস্ত উৎস থেকে আয়াতের ব্যাখ্যা</p>
-            </div>
-
-            <div class="tafsir-controls">
-                <select id="tafsirSurahSelect" class="input-field">
-                    <option value="">সূরা নির্বাচন করুন</option>
-                </select>
-                <select id="tafsirAyahSelect" class="input-field">
-                    <option value="">আয়াত নির্বাচন করুন</option>
-                </select>
-                <button class="btn btn-primary" onclick="loadTafsir()">তাফসীর দেখুন</button>
-                <button id="tafsirTranslateBtn" class="btn btn-secondary" onclick="translateTafsir()" title="Translate Arabic tafsir to Bangla">অনুবাদ করুন</button>
-            </div>
-
-            <div id="tafsirContent" class="tafsir-content">
-                <div class="empty-state">একটি সূরা এবং আয়াত নির্বাচন করুন</div>
-            </div>
-        </section>
-        <!-- DUA SECTION -->
-        <section id="dua" class="section dua-section">
-            <div class="section-header">
-                <h1>🤲 দোয়া লাইব্রেরি</h1>
-                <p>দৈনন্দিন এবং বিশেষ অনুষ্ঠানের জন্য দোয়া</p>
-            </div>
-
-            <div class="dua-filters">
-                <input type="text" id="duaSearch" placeholder="দোয়া অনুসন্ধান করুন..." class="input-field">
-                <select id="duaCategory" class="input-field">
-                    <option value="all">সকল বিভাগ</option>
-                    <option value="morning">সকালের দোয়া</option>
-                    <option value="evening">সন্ধ্যার দোয়া</option>
-                    <option value="prayer">নামাজের পরের দোয়া</option>
-                    <option value="ramadan">রমজানের দোয়া</option>
-                    <option value="travel">ভ্রমণের দোয়া</option>
-                </select>
-            </div>
-
-            <div id="duasContainer" class="duas-grid">
-                <!-- Dynamic duas loaded here -->
-            </div>
-        </section>
-
-        <!-- TOOLS SECTION -->
-        <section id="tools" class="section tools-section">
-            <div class="section-header">
-                <h1>🛠️ ইসলামী সরঞ্জাম</h1>
-                <p>দৈনন্দিন জীবনের জন্য উপকারী হিসাব</p>
-            </div>
-
-            <div class="tools-grid">
-                <!-- Qibla Finder -->
-                <div class="card tool-card">
-                    <h3>🧭 কিবলা খুঁজুন</h3>
-                    <p>আপনার অবস্থান থেকে কিবলার দিক নির্ণয় করুন</p>
-                    <div class="qibla-compass" id="qiblaCompass">
-                        <div class="compass-rose">
-                            <div class="compass-needle" id="qiblaNeedle"></div>
-                            <div class="compass-labels">
-                                <span class="north">উ</span>
-                                <span class="east">প</span>
-                                <span class="south">দ</span>
-                                <span class="west">পঃ</span>
+            <!-- Content Workspace -->
+            <div class="workspace-viewport">
+                
+                <!-- DASHBOARD VIEW -->
+                <section id="dashboard" class="workspace-section active">
+                    <div class="dashboard-grid">
+                        
+                        <!-- Daily Prayer Countdown Card -->
+                        <div class="widget-card prayer-countdown-widget">
+                            <div class="widget-header">
+                                <span class="widget-title">পরবর্তী সালাত</span>
+                                <span class="badge badge-success" id="activeCityBadge">ঢাকা</span>
+                            </div>
+                            <div class="countdown-body">
+                                <h2 class="countdown-prayer" id="dashNextPrayerName">ফজর</h2>
+                                <div class="countdown-timer" id="dashNextPrayerCountdown">--:--:--</div>
+                                <p class="countdown-time" id="dashNextPrayerTime">সময়: --:-- --</p>
+                                <div class="progress-bar-container">
+                                    <div class="progress-bar-fill" id="dashNextPrayerProgress" style="width: 0%"></div>
+                                </div>
                             </div>
                         </div>
-                        <p id="qiblaDirection">কিবলার দিক নির্ধারণ করছে...</p>
-                    </div>
-                    <button class="btn btn-secondary" onclick="getQiblaDirection()">আপডেট করুন</button>
-                </div>
 
-                <!-- Zakat Calculator -->
-                <div class="card tool-card">
-                    <h3>💰 জাকাত ক্যালকুলেটর</h3>
-                    <p>আপনার জাকাত পরিমাণ হিসাব করুন</p>
-                    <div class="zakat-inputs">
-                        <input type="number" id="cashInput" placeholder="নগদ অর্থ (টাকা)" class="input-field">
-                        <input type="number" id="goldInput" placeholder="সোনা (গ্রাম)" class="input-field">
-                        <input type="number" id="silverInput" placeholder="রূপা (গ্রাম)" class="input-field">
-                        <input type="number" id="businessInput" placeholder="ব্যবসায়িক সম্পদ (টাকা)" class="input-field">
-                    </div>
-                    <button class="btn btn-primary" onclick="calculateZakat()">হিসাব করুন</button>
-                    <div id="zakatResult" class="zakat-result"></div>
-                </div>
+                        <!-- Today's Prayer Check-log Card -->
+                        <div class="widget-card prayer-checklist-widget">
+                            <div class="widget-header">
+                                <span class="widget-title">আজকের সালাত ট্র্যাকার</span>
+                                <span class="widget-action-link" onclick="navigateToSection('prayer-tracker')">বিস্তারিত →</span>
+                            </div>
+                            <div class="prayer-checklist" id="dashPrayerChecklist">
+                                <div class="checklist-row" data-prayer="Fajr">
+                                    <span class="prayer-label">ফজর</span>
+                                    <div class="checklist-options">
+                                        <button class="chk-opt" data-status="prayed">✅ আদায়</button>
+                                        <button class="chk-opt" data-status="congregation">🕌 জামাত</button>
+                                        <button class="chk-opt" data-status="missed">❌ কাজা</button>
+                                    </div>
+                                </div>
+                                <div class="checklist-row" data-prayer="Dhuhr">
+                                    <span class="prayer-label">যোহর</span>
+                                    <div class="checklist-options">
+                                        <button class="chk-opt" data-status="prayed">✅ আদায়</button>
+                                        <button class="chk-opt" data-status="congregation">🕌 জামাত</button>
+                                        <button class="chk-opt" data-status="missed">❌ কাজা</button>
+                                    </div>
+                                </div>
+                                <div class="checklist-row" data-prayer="Asr">
+                                    <span class="prayer-label">আসর</span>
+                                    <div class="checklist-options">
+                                        <button class="chk-opt" data-status="prayed">✅ আদায়</button>
+                                        <button class="chk-opt" data-status="congregation">🕌 জামাত</button>
+                                        <button class="chk-opt" data-status="missed">❌ কাজা</button>
+                                    </div>
+                                </div>
+                                <div class="checklist-row" data-prayer="Maghrib">
+                                    <span class="prayer-label">মাগরিব</span>
+                                    <div class="checklist-options">
+                                        <button class="chk-opt" data-status="prayed">✅ আদায়</button>
+                                        <button class="chk-opt" data-status="congregation">🕌 জামাত</button>
+                                        <button class="chk-opt" data-status="missed">❌ কাজা</button>
+                                    </div>
+                                </div>
+                                <div class="checklist-row" data-prayer="Isha">
+                                    <span class="prayer-label">ইশা</span>
+                                    <div class="checklist-options">
+                                        <button class="chk-opt" data-status="prayed">✅ আদায়</button>
+                                        <button class="chk-opt" data-status="congregation">🕌 জামাত</button>
+                                        <button class="chk-opt" data-status="missed">❌ কাজা</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
 
-                <!-- Islamic Date -->
-                <div class="card tool-card">
-                    <h3>📅 ইসলামী তারিখ</h3>
-                    <p>হিজরী এবং গ্রেগরিয়ান তারিখ দেখুন</p>
-                    <div id="islamicDateDisplay" class="date-display">
-                        <p><strong>হিজরী:</strong> <span id="hijriDisplay">-</span></p>
-                        <p><strong>গ্রেগরিয়ান:</strong> <span id="gregorianDisplay">-</span></p>
-                    </div>
-                    <button class="btn btn-secondary" onclick="updateIslamicDate()">আপডেট করুন</button>
-                </div>
-            </div>
-        </section>
+                        <!-- Daily Verse Card -->
+                        <div class="widget-card content-quote-widget">
+                            <div class="widget-header">
+                                <span class="widget-title">আজকের কোরআনের বাণী</span>
+                                <button class="widget-refresh-btn" onclick="refreshVerse()">↻</button>
+                            </div>
+                            <div class="quote-body" id="dashVerseBody">
+                                <p class="arabic-quote" dir="rtl">Loading...</p>
+                                <p class="bengali-quote">Loading...</p>
+                            </div>
+                        </div>
 
-        <!-- PREMIUM SECTION -->
-        <section id="premium" class="section premium-section">
-            <div class="section-header">
-                <h1>👑 প্রিমিয়াম সদস্যপদ</h1>
-                <p>সীমাহীন সুবিধা এবং বিশেষ বৈশিষ্ট্যের জন্য যোগ দিন</p>
-            </div>
+                        <!-- Daily Hadith Card -->
+                        <div class="widget-card content-quote-widget">
+                            <div class="widget-header">
+                                <span class="widget-title">আজকের হাদিস</span>
+                                <button class="widget-refresh-btn" onclick="refreshHadith()">↻</button>
+                            </div>
+                            <div class="quote-body" id="dashHadithBody">
+                                <p class="bengali-quote font-italic">"Loading..."</p>
+                                <span class="hadith-ref" id="dashHadithRef">-</span>
+                            </div>
+                        </div>
 
-            <div class="premium-plans">
-                <!-- Daily Plan -->
-                <div class="plan-card">
-                    <h3>দৈনিক</h3>
-                    <div class="price">৳2</div>
-                    <p class="price-period">প্রতিদিন</p>
-                    <ul class="features-list">
-                        <li>✓ বিজ্ঞাপন মুক্ত</li>
-                        <li>✓ উন্নত তাফসীর</li>
-                        <li>✓ বিশেষজ্ঞ লেকচার</li>
-                    </ul>
-                    <button class="btn btn-premium" onclick="subscribePremium('daily')">এখনই সাবস্ক্রাইব করুন</button>
-                </div>
+                        <!-- Tasbih Stats Widget -->
+                        <div class="widget-card summary-stats-widget">
+                            <div class="widget-header">
+                                <span class="widget-title">তাসবীহ আজকের সারসংক্ষেপ</span>
+                                <span class="widget-action-link" onclick="navigateToSection('tasbih-counter')">কাউন্টার →</span>
+                            </div>
+                            <div class="stats-body">
+                                <div class="large-stats-display" id="dashTodayTasbihCount">0</div>
+                                <p class="stats-label">বার জিকির করা হয়েছে</p>
+                                <div class="recent-dhikr-log" id="dashRecentDhikr">
+                                    <span class="text-muted">কোনো রেকর্ড পাওয়া যায়নি</span>
+                                </div>
+                            </div>
+                        </div>
 
-                <!-- Monthly Plan -->
-                <div class="plan-card featured">
-                    <div class="badge">জনপ্রিয়</div>
-                    <h3>মাসিক</h3>
-                    <div class="price">৳50</div>
-                    <p class="price-period">প্রতি মাসে</p>
-                    <ul class="features-list">
-                        <li>✓ বিজ্ঞাপন মুক্ত</li>
-                        <li>✓ উন্নত তাফসীর</li>
-                        <li>✓ বিশেষজ্ঞ লেকচার</li>
-                        <li>✓ পারিবারিক পরিকল্পনা</li>
-                        <li>✓ ব্যক্তিগত রিমাইন্ডার</li>
-                    </ul>
-                    <button class="btn btn-premium" onclick="subscribePremium('monthly')">এখনই সাবস্ক্রাইব করুন</button>
-                </div>
-
-                <!-- Annual Plan -->
-                <div class="plan-card">
-                    <h3>বার্ষিক</h3>
-                    <div class="price">৳500</div>
-                    <p class="price-period">প্রতি বছর</p>
-                    <ul class="features-list">
-                        <li>✓ সব বৈশিষ্ট্য</li>
-                        <li>✓ 17% সাশ্রয়</li>
-                        <li>✓ অগ্রাধিকার সহায়তা</li>
-                    </ul>
-                    <button class="btn btn-premium" onclick="subscribePremium('annual')">এখনই সাবস্ক্রাইব করুন</button>
-                </div>
-            </div>
-
-            <!-- Payment Methods -->
-            <div class="payment-methods">
-                <h3>পেমেন্ট পদ্ধতি</h3>
-                <div class="methods-grid">
-                    <div class="method-card">
-                        <span class="method-icon">📱</span>
-                        <p>bKash</p>
-                    </div>
-                    <div class="method-card">
-                        <span class="method-icon">💳</span>
-                        <p>Nagad</p>
-                    </div>
-                    <div class="method-card">
-                        <span class="method-icon">🔄</span>
-                        <p>Rocket</p>
-                    </div>
-                    <div class="method-card">
-                        <span class="method-icon">🏦</span>
-                        <p>ব্যাংক ট্রান্সফার</p>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Premium Features -->
-            <div class="premium-features">
-                <h3>প্রিমিয়াম বৈশিষ্ট্য</h3>
-                <div class="features-showcase">
-                    <div class="feature">
-                        <span class="feature-icon">📚</span>
-                        <h4>উন্নত তাফসীর</h4>
-                        <p>বিখ্যাত ইসলামী বিদ্বানদের কোরআনের ব্যাখ্যা</p>
-                    </div>
-                    <div class="feature">
-                        <span class="feature-icon">🎓</span>
-                        <h4>বিশেষজ্ঞ লেকচার</h4>
-                        <p>অনুমোদিত ইমামদের ইসলামী শিক্ষা</p>
-                    </div>
-                    <div class="feature">
-                        <span class="feature-icon">👨‍👩‍👧‍👦</span>
-                        <h4>পারিবারিক পরিকল্পনা</h4>
-                        <p>পরিবারের সদস্যদের সাথে অ্যাকাউন্ট শেয়ার করুন</p>
-                    </div>
-                    <div class="feature">
-                        <span class="feature-icon">🔔</span>
-                        <h4>ব্যক্তিগত রিমাইন্ডার</h4>
-                        <p>নামাজের সময় এবং ইসলামী ইভেন্টের সতর্কতা</p>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- ABOUT SECTION -->
-        <section id="about" class="section about-section">
-            <div class="section-header">
-                <h1>ℹ️ আমাদের সম্পর্কে</h1>
-                <p>Bangla Islamic Daily Assistant এর মিশন এবং মূল্যবোধ</p>
-            </div>
-
-            <div class="about-content">
-                <div class="about-card">
-                    <h3>আমাদের মিশন</h3>
-                    <p>প্রতিটি বাঙ্গালি মুসলিমকে তাদের দৈনন্দিন ধর্মীয় জীবনে সহায়তা করা এবং সঠিক ইসলামী শিক্ষা প্রদান করা।</p>
-                </div>
-                <div class="about-card">
-                    <h3>আমাদের মূল্যবোধ</h3>
-                    <ul>
-                        <li>✓ বিশ্বস্ততা - বিশুদ্ধ ইসলামী উৎস থেকে</li>
-                        <li>✓ সহজতা - ব্যবহার করা সহজ ইন্টারফেস</li>
-                        <li>✓ নির্ভুলতা - প্রযুক্তি-চালিত নির্ভুল তথ্য</li>
-                        <li>✓ অ্যাক্সেসযোগ্যতা - সকল বয়সের জন্য</li>
-                    </ul>
-                </div>
-                <div class="about-card">
-                    <h3>যোগাযোগ করুন</h3>
-                    <p>Email: <a href="mailto:info@islamicassistant.com">info@islamicassistant.com</a></p>
-                    <p>ফোন: <a href="tel:+880X">+880 X</a></p>
-                    <div class="social-links">
-                        <a href="#" class="social-icon">📘 Facebook</a>
-                        <a href="#" class="social-icon">🐦 Twitter</a>
-                        <a href="#" class="social-icon">📷 Instagram</a>
-                    </div>
-                </div>
-            </div>
-
-            <!-- FAQ Section -->
-            <div class="faq-section">
-                <h3>সাধারণ প্রশ্ন (FAQ)</h3>
-                <div class="faq-items">
-                    <div class="faq-item">
-                        <button class="faq-question">কীভাবে আমি প্রিমিয়াম সদস্য হতে পারি?</button>
-                        <div class="faq-answer">
-                            <p>প্রিমিয়াম বিভাগে যান এবং আপনার পছন্দের প্ল্যান নির্বাচন করুন। bKash, Nagad বা Rocket এর মাধ্যমে পেমেন্ট করুন।</p>
+                        <!-- Reflections Summary Widget -->
+                        <div class="widget-card list-summary-widget">
+                            <div class="widget-header">
+                                <span class="widget-title">সাম্প্রতিক অনুধাবন</span>
+                                <span class="widget-action-link" onclick="navigateToSection('reflections-list')">সকল অনুধাবন →</span>
+                            </div>
+                            <div class="compact-list" id="dashReflectionsList">
+                                <p class="empty-text text-muted">কোনো অনুধাবন সংরক্ষণ করা হয়নি।</p>
+                            </div>
                         </div>
                     </div>
-                    <div class="faq-item">
-                        <button class="faq-question">কোরআনের অনুবাদ কী অনুমোদিত?</button>
-                        <div class="faq-answer">
-                            <p>আমরা বিখ্যাত ইসলামী বিদ্বানদের দ্বারা অনুমোদিত অনুবাদ ব্যবহার করি। প্রতিটি আয়াত সাবধানে যাচাই করা হয়।</p>
+                </section>
+
+                <!-- PRAYER TRACKER VIEW -->
+                <section id="prayer-tracker" class="workspace-section">
+                    <div class="section-card">
+                        <div class="section-card-header">
+                            <div>
+                                <h2>সাপ্তাহিক নামাজ ট্র্যাকার</h2>
+                                <p class="text-muted">এই সপ্তাহের পাঁচ ওয়াক্ত নামাজ ট্র্যাক করুন এবং আপনার আধ্যাত্মিক ধারাবাহিকতা নিশ্চিত করুন।</p>
+                            </div>
+                            <div class="tracker-stats">
+                                <span class="stats-highlight" id="weeklyCompletionRatio">০%</span>
+                                <span class="text-muted">এই সপ্তাহে সম্পন্ন</span>
+                            </div>
+                        </div>
+                        
+                        <div class="table-responsive">
+                            <table class="tracker-table" id="weeklyPrayerTable">
+                                <thead>
+                                    <tr>
+                                        <th>তারিখ</th>
+                                        <th>ফজর</th>
+                                        <th>যোহর</th>
+                                        <th>আসর</th>
+                                        <th>মাগরিব</th>
+                                        <th>ইশা</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="weeklyPrayerTableBody">
+                                    <!-- Populated dynamically by script.js -->
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="tracker-legend">
+                            <span class="legend-item"><span class="legend-indicator indicator-prayed"></span> আদায় করা হয়েছে</span>
+                            <span class="legend-item"><span class="legend-indicator indicator-congregation"></span> জামাতে আদায়</span>
+                            <span class="legend-item"><span class="legend-indicator indicator-missed"></span> কাজা হয়েছে</span>
+                            <span class="legend-item"><span class="legend-indicator indicator-none"></span> হিসাবভুক্ত নয়</span>
                         </div>
                     </div>
-                    <div class="faq-item">
-                        <button class="faq-question">প্রার্থনার সময় কি সঠিক?</button>
-                        <div class="faq-answer">
-                            <p>হ্যাঁ, আমরা Aladhan Prayer Times API ব্যবহার করি যা বিশ্বব্যাপী মসজিদ দ্বারা ব্যবহৃত হয়।</p>
+                </section>
+
+                <!-- QURAN WORKSPACE VIEW -->
+                <section id="quran-workspace" class="workspace-section">
+                    <div class="quran-workspace-container">
+                        <!-- Left Pane: Quran Reader -->
+                        <div class="quran-reader-pane">
+                            <div class="quran-toolbar">
+                                <select id="surahSelector" class="form-select surah-select">
+                                    <option value="">সূরা নির্বাচন করুন</option>
+                                    <!-- Populated dynamically -->
+                                </select>
+                                <input type="text" id="quranSearchInput" class="form-input search-input" placeholder="আয়াত বা অনুবাদ খুঁজুন...">
+                            </div>
+
+                            <div class="quran-ayahs-list" id="quranAyahsList">
+                                <div class="empty-state">
+                                    <span class="empty-icon">📖</span>
+                                    <h3>পড়ার জন্য একটি সূরা নির্বাচন করুন</h3>
+                                    <p class="text-muted">আয়াতসমূহের অনুবাদ এবং তাফসীর দেখতে সূরা নির্বাচন করুন।</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Right Pane: Tafsir & Reflections -->
+                        <div class="quran-metadata-pane">
+                            <div class="pane-tabs">
+                                <button class="pane-tab active" data-tab="tafsir-tab">তাফসীর</button>
+                                <button class="pane-tab" data-tab="notes-tab">আমার অনুধাবন / নোট</button>
+                            </div>
+
+                            <!-- Tafsir Tab Content -->
+                            <div class="pane-tab-content active" id="tafsir-tab">
+                                <div class="tafsir-header-meta">
+                                    <h3 id="tafsirTitle">সূরা ও আয়াত নির্বাচন করুন</h3>
+                                    <button class="btn-translate-tafsir" id="translateTafsirBtn" disabled>অনুবাদ করুন (MyMemory API)</button>
+                                </div>
+                                <div class="tafsir-body-content" id="tafsirBody">
+                                    <p class="text-muted">আয়াতের তাফসীর দেখতে বাম পাশের আয়াত কার্ডের তাফসীর বাটন (📖) ক্লিক করুন।</p>
+                                </div>
+                            </div>
+
+                            <!-- Notes/Reflections Tab Content -->
+                            <div class="pane-tab-content" id="notes-tab">
+                                <div class="reflection-editor">
+                                    <h3 id="reflectionAyahTitle">আয়াত নির্বাচন করুন</h3>
+                                    <p class="text-muted select-note-instruction">নোট লিখতে বাম পাশের আয়াত কার্ডের নোট বাটন (📝) ক্লিক করুন।</p>
+                                    <div class="reflection-input-group hidden" id="reflectionInputGroup">
+                                        <textarea id="reflectionTextArea" class="form-textarea" placeholder="এই আয়াতটি পড়ে আপনার অনুভূতি এবং শিক্ষা নোট করুন..."></textarea>
+                                        <button class="btn btn-primary" id="saveReflectionBtn">সংরক্ষণ করুন</button>
+                                    </div>
+                                </div>
+                                <div class="reflection-history">
+                                    <h4>আগের অনুধাবনসমূহ</h4>
+                                    <div id="reflectionHistoryList">
+                                        <p class="text-muted">কোনো নোট নেই।</p>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
-                </div>
-            </div>
-        </section>
+                </section>
 
-        <!-- Testimonials Section -->
-        <section id="testimonials" class="section testimonials-section">
-            <div class="section-header">
-                <h1>💬 ব্যবহারকারীর মতামত</h1>
-                <p>আমাদের ব্যবহারকারীরা কী বলছেন</p>
-            </div>
+                <!-- DUA LIBRARY VIEW -->
+                <section id="dua-library" class="workspace-section">
+                    <div class="dua-container">
+                        <div class="dua-sidebar">
+                            <input type="text" id="duaSearchInput" class="form-input" placeholder="দোয়া খুঁজুন...">
+                            <div class="dua-categories" id="duaCategories">
+                                <button class="category-chip active" data-category="all">সব দোয়া</button>
+                                <button class="category-chip" data-category="morning">সকাল</button>
+                                <button class="category-chip" data-category="evening">সন্ধ্যা</button>
+                                <button class="category-chip" data-category="prayer">সালাতের পর</button>
+                                <button class="category-chip" data-category="ramadan">রমজান</button>
+                                <button class="category-chip" data-category="travel">ভ্রমণ</button>
+                            </div>
+                        </div>
+                        <div class="dua-content-area" id="duaGrid">
+                            <!-- Populated dynamically -->
+                        </div>
+                    </div>
+                </section>
 
-            <div class="testimonials-grid">
-                <div class="testimonial-card">
-                    <div class="stars">⭐⭐⭐⭐⭐</div>
-                    <p>"এটি আমার দৈনন্দিন ইসলামী জীবনের একটি অপরিহার্য অংশ হয়ে উঠেছে। খুবই সহজ এবং তথ্যবহুল!"</p>
-                    <p class="testimonial-author">— ফাতিমা খান, ঢাকা</p>
-                </div>
-                <div class="testimonial-card">
-                    <div class="stars">⭐⭐⭐⭐⭐</div>
-                    <p>"বাংলায় এমন একটি অ্যাপ দেখে সত্যিই খুশি হয়েছি। পরিবারের সবাই এটি ব্যবহার করছে।"</p>
-                    <p class="testimonial-author">— করিম আলী, চট্টগ্রাম</p>
-                </div>
-                <div class="testimonial-card">
-                    <div class="stars">⭐⭐⭐⭐⭐</div>
-                    <p>"নামাজের সময় সঠিক এবং প্রিমিয়াম বৈশিষ্ট্যগুলি অসাধারণ। সুপারিশ করছি সবাইকে।"</p>
-                    <p class="testimonial-author">— আয়শা বেগম, সিলেট</p>
-                </div>
-            </div>
-        </section>
-    </main>
+                <!-- TASBIH COUNTER VIEW -->
+                <section id="tasbih-counter" class="workspace-section">
+                    <div class="tasbih-workspace">
+                        <div class="tasbih-card-main">
+                            <div class="dhikr-selector-bar">
+                                <label for="dhikrSelect">জিকির নির্বাচন করুন:</label>
+                                <select id="dhikrSelect" class="form-select">
+                                    <option value="Subhan Allah">সুবহানাল্লাহ (Subhan Allah)</option>
+                                    <option value="Alhamdulillah">আলহামদুলিল্লাহ (Alhamdulillah)</option>
+                                    <option value="Allahu Akbar">আল্লাহু আকবার (Allahu Akbar)</option>
+                                    <option value="La ilaha illallah">লা ইলাহা ইল্লাল্লাহ (La ilaha illallah)</option>
+                                    <option value="Astaghfirullah">আস্তাগফিরুল্লাহ (Astaghfirullah)</option>
+                                    <option value="Subhanallahi wa bihamdihi">সুবহানাল্লাহি ওয়া বিহামদিহি</option>
+                                </select>
+                            </div>
 
-    <!-- Modals -->
-    <!-- Login/Register Modal -->
-    <div id="authModal" class="modal">
-        <div class="modal-content">
+                            <div class="tasbih-interactive-counter">
+                                <div class="counter-val" id="tasbihCounterVal">0</div>
+                                <button class="counter-pad-btn" id="tasbihTapBtn">ট্যাপ করুন</button>
+                                <div class="counter-actions">
+                                    <button class="btn btn-secondary" id="tasbihSaveBtn">অগ্রগতি সংরক্ষণ করুন</button>
+                                    <button class="btn btn-danger" id="tasbihResetBtn">রিসেট</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="tasbih-history-card">
+                            <h3>তাসবীহ লগের ইতিহাস</h3>
+                            <div class="table-responsive">
+                                <table class="tracker-table">
+                                    <thead>
+                                        <tr>
+                                            <th>তারিখ</th>
+                                            <th>জিকির</th>
+                                            <th>গণনা</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="tasbihHistoryBody">
+                                        <tr>
+                                            <td colspan="3" class="text-center text-muted">কোনো রেকর্ড নেই</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ZAKAT LEDGER VIEW -->
+                <section id="zakat-ledger" class="workspace-section">
+                    <div class="zakat-workspace">
+                        <div class="zakat-calculator-card">
+                            <h2>জাকাত ক্যালকুলেটর</h2>
+                            <p class="text-muted">আপনার মোট যাকাতযোগ্য সম্পদের হিসাব করুন (স্বর্ণ, রৌপ্য, নগদ এবং ব্যবসায়িক মূলধন)।</p>
+                            
+                            <div class="zakat-form">
+                                <div class="form-group">
+                                    <label for="goldWeightInput">স্বর্ণের পরিমাণ (গ্রাম):</label>
+                                    <input type="number" id="goldWeightInput" class="form-input" placeholder="যেমন: ৮৭.৪৮ গ্রাম">
+                                </div>
+                                <div class="form-group">
+                                    <label for="silverWeightInput">রৌপ্যের পরিমাণ (গ্রাম):</label>
+                                    <input type="number" id="silverWeightInput" class="form-input" placeholder="যেমন: ৬১২.৩৬ গ্রাম">
+                                </div>
+                                <div class="form-group">
+                                    <label for="cashValInput">নগদ ও ব্যাংক ব্যালেন্স (টাকা):</label>
+                                    <input type="number" id="cashValInput" class="form-input" placeholder="যেমন: ৫০০০ BDT">
+                                </div>
+                                <div class="form-group">
+                                    <label for="businessValInput">ব্যবসায়িক সম্পদ ও মূলধন (টাকা):</label>
+                                    <input type="number" id="businessValInput" class="form-input" placeholder="যেমন: ১০০০০ BDT">
+                                </div>
+                                <div class="form-group">
+                                    <label for="zakatNoteInput">মন্তব্য / লেবেল (ঐচ্ছিক):</label>
+                                    <input type="text" id="zakatNoteInput" class="form-input" placeholder="যেমন: রমজান যাকাত ২০২৬">
+                                </div>
+                                <button class="btn btn-primary" id="calculateZakatBtn">হিসাব ও সংরক্ষণ করুন</button>
+                            </div>
+                        </div>
+
+                        <div class="zakat-results-pane">
+                            <div class="zakat-summary-alert" id="zakatResultAlert">
+                                <h3>ফলাফল দেখতে সম্পদ হিসাব করুন</h3>
+                                <p class="text-muted">আপনার সম্পদ যাকাত দেওয়ার মতো নিসাবে পৌঁছেছে কিনা তা এখানে দেখানো হবে।</p>
+                            </div>
+
+                            <div class="zakat-history">
+                                <h3>যাকাত হিসাবের ইতিহাস</h3>
+                                <div class="table-responsive">
+                                    <table class="tracker-table">
+                                        <thead>
+                                            <tr>
+                                                <th>তারিখ</th>
+                                                <th>যাকাতযোগ্য সম্পদ</th>
+                                                <th>প্রদেয় যাকাত</th>
+                                                <th>মন্তব্য</th>
+                                                <th>অ্যাকশন</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="zakatHistoryBody">
+                                            <tr>
+                                                <td colspan="5" class="text-center text-muted">কোনো রেকর্ড নেই</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- REFLECTIONS LIST VIEW -->
+                <section id="reflections-list" class="workspace-section">
+                    <div class="section-card">
+                        <div class="section-card-header">
+                            <div>
+                                <h2>সংরক্ষিত অনুধাবনসমূহ</h2>
+                                <p class="text-muted">কোরআন অধ্যয়নের সময় আপনার যুক্ত করা সমস্ত ব্যক্তিগত নোট এবং অনুধাবন এখানে তালিকাভুক্ত রয়েছে।</p>
+                            </div>
+                        </div>
+                        <div class="reflections-list-grid" id="reflectionsListGrid">
+                            <!-- Populated dynamically -->
+                            <p class="text-muted">কোনো রেকর্ড নেই</p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- SETTINGS VIEW -->
+                <section id="settings" class="workspace-section">
+                    <div class="settings-container">
+                        
+                        <div class="settings-card">
+                            <h3>অ্যাপলিকেশন সেটিংস</h3>
+                            <div class="form-group">
+                                <label for="settingsDefaultCity">ডিফল্ট নামাজের শহর:</label>
+                                <select id="settingsDefaultCity" class="form-select">
+                                    <option value="dhaka">ঢাকা</option>
+                                    <option value="chittagong">চট্টগ্রাম</option>
+                                    <option value="sylhet">সিলেট</option>
+                                    <option value="khulna">খুলনা</option>
+                                    <option value="rajshahi">রাজশাহী</option>
+                                    <option value="barisal">বরিশাল</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="settingsTranslation">অনুবাদ উৎস:</label>
+                                <select id="settingsTranslation" class="form-select">
+                                    <option value="bn">বাংলা (bengali)</option>
+                                    <option value="en">English (international)</option>
+                                </select>
+                            </div>
+                            <button class="btn btn-primary" id="saveSettingsBtn">সেটিংস সংরক্ষণ করুন</button>
+                        </div>
+
+                        <div class="settings-card">
+                            <h3>প্রিমিয়াম সাবস্ক্রিপশন</h3>
+                            <div id="settingsPremiumStatus" class="premium-status-banner">
+                                <p>আপনার বর্তমান পরিকল্পনা: <strong>ফ্রি সংস্করণ</strong></p>
+                                <small class="text-muted">বিজ্ঞাপন মুক্ত তাফসীর এবং ধারাবাহিক ট্র্যাকিং ক্লাউড সুবিধা পেতে প্রিমিয়াম সাবস্ক্রাইব করুন।</small>
+                            </div>
+                            <div class="plan-selector">
+                                <div class="plan-option" data-plan="daily">
+                                    <h4>দৈনিক</h4>
+                                    <div class="plan-price">৳২/দিন</div>
+                                    <button class="btn btn-premium btn-sm" onclick="handleSimulatePremium('daily')">সাবস্ক্রাইব</button>
+                                </div>
+                                <div class="plan-option featured" data-plan="monthly">
+                                    <span class="badge badge-success">জনপ্রিয়</span>
+                                    <h4>মাসিক</h4>
+                                    <div class="plan-price">৳৫০/মাস</div>
+                                    <button class="btn btn-premium btn-sm" onclick="handleSimulatePremium('monthly')">সাবস্ক্রাইব</button>
+                                </div>
+                                <div class="plan-option" data-plan="annual">
+                                    <h4>বার্ষিক</h4>
+                                    <div class="plan-price">৳৫০০/বছর</div>
+                                    <button class="btn btn-premium btn-sm" onclick="handleSimulatePremium('annual')">সাবস্ক্রাইব</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="settings-card">
+                            <h3>কিবলা ও কম্পাস</h3>
+                            <p class="text-muted">আপনার বর্তমান অবস্থান থেকে কিবলার সঠিক দিক নির্ণয় করুন।</p>
+                            <div class="qibla-display-box">
+                                <div class="compass-ring">
+                                    <div class="compass-pointer" id="settingsQiblaNeedle"></div>
+                                    <div class="compass-label-text">কিবলা দিক</div>
+                                </div>
+                                <p id="settingsQiblaText">কিবলার দিক নির্ধারণ করছে...</p>
+                                <button class="btn btn-secondary" onclick="triggerQiblaFetch()">অবস্থান রিফ্রেশ করুন</button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <!-- AUTH MODAL -->
+    <div id="authModal" class="modal-overlay">
+        <div class="modal-card">
             <div class="modal-header">
-                <h2>লগইন / নিবন্ধন</h2>
-                <button class="close-btn" onclick="closeModal('authModal')">&times;</button>
+                <h2 id="authModalTitle">অ্যাকাউন্টে লগইন</h2>
+                <button class="modal-close-btn" id="closeAuthModal">&times;</button>
             </div>
             <div class="modal-body">
-                <div class="auth-tabs">
-                    <button class="tab-btn active" onclick="switchTab('login')">লগইন</button>
-                    <button class="tab-btn" onclick="switchTab('register')">নিবন্ধন</button>
+                <div class="modal-tabs">
+                    <button class="modal-tab-btn active" id="tabBtnLogin" onclick="setAuthTab('login')">লগইন</button>
+                    <button class="modal-tab-btn" id="tabBtnRegister" onclick="setAuthTab('register')">নিবন্ধন</button>
                 </div>
-
+                
                 <!-- Login Form -->
-                <form id="loginForm" class="auth-form active">
-                    <input type="email" placeholder="ইমেইল" class="input-field" required>
-                    <input type="password" placeholder="পাসওয়ার্ড" class="input-field" required>
-                    <button type="submit" class="btn btn-primary">লগইন করুন</button>
+                <form id="loginForm" class="auth-modal-form active">
+                    <div class="form-group">
+                        <label for="loginEmail">ইমেইল ঠিকানা</label>
+                        <input type="email" id="loginEmail" class="form-input" required placeholder="name@domain.com">
+                    </div>
+                    <div class="form-group">
+                        <label for="loginPassword">পাসওয়ার্ড</label>
+                        <input type="password" id="loginPassword" class="form-input" required placeholder="••••••••">
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">লগইন করুন</button>
                 </form>
 
                 <!-- Register Form -->
-                <form id="registerForm" class="auth-form">
-                    <input type="text" placeholder="নাম" class="input-field" required>
-                    <input type="email" placeholder="ইমেইল" class="input-field" required>
-                    <input type="password" placeholder="পাসওয়ার্ড" class="input-field" required>
-                    <input type="password" placeholder="পাসওয়ার্ড নিশ্চিত করুন" class="input-field" required>
-                    <button type="submit" class="btn btn-primary">নিবন্ধন করুন</button>
+                <form id="registerForm" class="auth-modal-form">
+                    <div class="form-group">
+                        <label for="registerName">পূর্ণ নাম</label>
+                        <input type="text" id="registerName" class="form-input" required placeholder="আব্দুল্লাহ">
+                    </div>
+                    <div class="form-group">
+                        <label for="registerEmail">ইমেইল ঠিকানা</label>
+                        <input type="email" id="registerEmail" class="form-input" required placeholder="name@domain.com">
+                    </div>
+                    <div class="form-group">
+                        <label for="registerPassword">পাসওয়ার্ড (কমপক্ষে ৬ ডিজিট)</label>
+                        <input type="password" id="registerPassword" class="form-input" required minlength="6" placeholder="••••••••">
+                    </div>
+                    <div class="form-group">
+                        <label for="registerConfirmPassword">পাসওয়ার্ড নিশ্চিত করুন</label>
+                        <input type="password" id="registerConfirmPassword" class="form-input" required minlength="6" placeholder="••••••••">
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">নিবন্ধন করুন</button>
                 </form>
             </div>
         </div>
     </div>
 
-    <!-- Scroll to Top Button -->
-    <button id="scrollToTop" class="scroll-top-btn" onclick="scrollToTop()">⬆️</button>
-
-    <!-- Footer -->
-    <footer class="footer">
-        <div class="footer-content">
-            <div class="footer-section">
-                <h4>Bangla Islamic Daily Assistant</h4>
-                <p>আপনার দৈনন্দিন ইসলামী সঙ্গী</p>
-            </div>
-            <div class="footer-section">
-                <h4>দ্রুত লিংক</h4>
-                <ul>
-                    <li><a href="#home">হোম</a></li>
-                    <li><a href="#prayer">নামাজ</a></li>
-                    <li><a href="#quran">কোরআন</a></li>
-                    <li><a href="#premium">প্রিমিয়াম</a></li>
-                </ul>
-            </div>
-            <div class="footer-section">
-                <h4>নীতি</h4>
-                <ul>
-                    <li><a href="#privacy">গোপনীয়তা নীতি</a></li>
-                    <li><a href="#terms">শর্তাবলী</a></li>
-                    <li><a href="#contact">যোগাযোগ</a></li>
-                </ul>
-            </div>
-        </div>
-        <div class="footer-bottom">
-            <p>&copy; 2024 Bangla Islamic Daily Assistant. সর্বাধিকার সংরক্ষিত।</p>
-            <p>আল্লাহ সর্বদা আমাদের সহায়তা করুন 💚</p>
-        </div>
-    </footer>
+    <!-- Notification Toast -->
+    <div id="toastNotification" class="toast-notification"></div>
 
     <script src="script.js"></script>
 </body>

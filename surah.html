@@ -3,43 +3,63 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>সূরা দেখুন — Bangla Islamic Daily Assistant</title>
+    <title>সূরা পাঠক | Islamic Assistant</title>
     <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+Bengali:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 </head>
-<body>
-    <nav class="navbar">
-        <div class="navbar-container">
-            <div class="navbar-logo">
-                <span class="logo-icon">☪️</span>
-                <span class="logo-text">Islamic<br><small>সহায়ক</small></span>
-            </div>
-            <div class="nav-controls">
-                <a href="index.html" class="btn btn-secondary">← ফিরে যান</a>
-            </div>
+<body style="background-color: var(--bg-app); min-height: 100vh;">
+    <!-- Simple Header -->
+    <header class="top-bar" style="position: sticky; top: 0; width: 100%; z-index: 100;">
+        <div class="top-bar-left">
+            <a href="index.html" class="btn btn-secondary" style="font-size: 11px; padding: 4px 8px; text-decoration: none;">← ফিরে যান</a>
+            <h1 class="page-title" style="margin-left: 12px;" id="surahTitleHeader">সূরা পাঠক</h1>
         </div>
-    </nav>
+        <div class="top-bar-right">
+            <button class="theme-toggle-btn" id="themeToggleBtn" title="থিম পরিবর্তন">🌙</button>
+        </div>
+    </header>
 
-    <main class="main-container">
-        <section class="section">
-            <div id="surahHeader" class="card">
-                <h2 id="surahTitle">লোড হচ্ছে...</h2>
-                <p id="surahInfo" class="text-muted"></p>
+    <main class="workspace-viewport" style="max-width: 800px; margin: 0 auto; padding: 24px 16px;">
+        <section class="section-card" style="margin-bottom: 24px;">
+            <div style="text-align: center; padding-bottom: 12px; border-bottom: 1px solid var(--border-color);">
+                <h2 id="surahTitle" style="font-size: 20px; font-weight: 700; color: var(--primary);">লোড হচ্ছে...</h2>
+                <p id="surahInfo" class="text-muted" style="font-size: 12px; margin-top: 4px;"></p>
             </div>
-
-            <div id="surahContent" class="quran-content">
-                <div class="quran-viewer" id="quranViewer">
-                    <p class="empty-state">সূরা লোড করা হচ্ছে...</p>
-                </div>
+            
+            <div id="quranViewer" style="display: flex; flex-direction: column; gap: 16px; margin-top: 20px;">
+                <p class="text-center text-muted">সূরা লোড করা হচ্ছে...</p>
             </div>
         </section>
     </main>
 
-    <footer class="footer">
-        <div class="footer-bottom">
-            <p>&copy; 2024 Bangla Islamic Daily Assistant</p>
-        </div>
-    </footer>
+    <div id="toastNotification" class="toast-notification"></div>
 
     <script src="surah.js"></script>
+    <script>
+        // Simple theme toggle logic for the standalone page
+        const themeBtn = document.getElementById('themeToggleBtn');
+        const root = document.body;
+        
+        function applyTheme(theme) {
+            if (theme === 'dark') {
+                root.classList.add('dark-mode');
+                if (themeBtn) themeBtn.textContent = '☀️';
+            } else {
+                root.classList.remove('dark-mode');
+                if (themeBtn) themeBtn.textContent = '🌙';
+            }
+        }
+        
+        let savedTheme = localStorage.getItem('theme') || 'light';
+        applyTheme(savedTheme);
+        
+        if (themeBtn) {
+            themeBtn.addEventListener('click', () => {
+                const nextTheme = root.classList.contains('dark-mode') ? 'light' : 'dark';
+                localStorage.setItem('theme', nextTheme);
+                applyTheme(nextTheme);
+            });
+        }
+    </script>
 </body>
 </html>

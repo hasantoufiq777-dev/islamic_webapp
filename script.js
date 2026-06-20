@@ -1,1475 +1,1839 @@
-// ========================================
-// BANGLA ISLAMIC DAILY ASSISTANT
-// Main JavaScript
-// ========================================
+// ==========================================================================
+// ISLAMIC ASSISTANT - CLIENT APPLICATION SCRIPT
+// ==========================================================================
 
-// ========================================
-// GLOBAL STATE
-// ========================================
-
-const app = {
-    user: {
-        isLoggedIn: false,
-        isPremium: false,
-        name: '',
-        email: '',
-        premiumExpiry: null,
-        location: 'Dhaka',
+const STATE = {
+    token: localStorage.getItem('token') || null,
+    user: JSON.parse(localStorage.getItem('user')) || null,
+    settings: {
+        theme: 'light',
+        default_city: 'dhaka',
+        translation_pref: 'bn'
     },
-    theme: localStorage.getItem('theme') || 'light',
-    currentSection: 'home',
-    bookmarks: JSON.parse(localStorage.getItem('bookmarks')) || [],
-    tasbihCount: parseInt(localStorage.getItem('tasbihCount')) || 0,
-    currentSurah: null,
+    currentSection: 'dashboard',
+    
+    // Caches and local sync fallbacks (used when logged out)
+    bookmarks: JSON.parse(localStorage.getItem('bookmarks_guest')) || [],
+    reflections: JSON.parse(localStorage.getItem('reflections_guest')) || [],
+    prayerLogs: JSON.parse(localStorage.getItem('prayer_logs_guest')) || [],
+    tasbihCount: parseInt(localStorage.getItem('tasbih_count_guest')) || 0,
+    tasbihLogs: JSON.parse(localStorage.getItem('tasbih_logs_guest')) || [],
+    zakatLogs: JSON.parse(localStorage.getItem('zakat_logs_guest')) || [],
+    
+    // Quran reader state
     surahCatalog: [],
-    tafsirInitialized: false,
+    currentSurah: null,
+    activeAyah: null, // Selected { surah, ayah, text } for Tafsir/Reflections
+    tafsirCache: {}
 };
 
-// Cities data for prayer times
-const bangladeshCities = {
-    dhaka: { name: 'ঢাকা', lat: 23.8103, lng: 90.4125 },
-    chittagong: { name: 'চট্টগ্রাম', lat: 22.3569, lng: 91.7832 },
-    sylhet: { name: 'সিলেট', lat: 24.8916, lng: 91.8687 },
-    khulna: { name: 'খুলনা', lat: 22.8456, lng: 89.5403 },
-    rajshahi: { name: 'রাজশাহী', lat: 24.3745, lng: 88.5952 },
-    barisal: { name: 'বরিশাল', lat: 22.7010, lng: 90.3535 },
+// Bangladesh Cities coordinates
+const BANGLADESH_CITIES = {
+    dhaka: { name: 'ঢাকা', lat: 23.8103, lng: 90.4125, apiCity: 'Dhaka' },
+    chittagong: { name: 'চট্টগ্রাম', lat: 22.3569, lng: 91.7832, apiCity: 'Chittagong' },
+    sylhet: { name: 'সিলেট', lat: 24.8916, lng: 91.8687, apiCity: 'Sylhet' },
+    khulna: { name: 'খুলনা', lat: 22.8456, lng: 89.5403, apiCity: 'Khulna' },
+    rajshahi: { name: 'রাজশাহী', lat: 24.3745, lng: 88.5952, apiCity: 'Rajshahi' },
+    barisal: { name: 'বরিশাল', lat: 22.7010, lng: 90.3535, apiCity: 'Barisal' }
 };
 
-// Hadith collection
-const hadiths = [
-    {
-        text: "রাসূলুল্লাহ (সা) বলেছেন: সবচেয়ে ভালো আমল হল আল্লাহর জন্য ভালোবাসা এবং তাঁর জন্য বিদ্বেষ করা।",
-        reference: "বর্ণিত হয়েছে"
-    },
-    {
-        text: "নিশ্চয় আল্লাহ ধৈর্যশীল সম্প্রদায়ের সাথে রয়েছেন।",
-        reference: "কোরআন ৮:৪৬"
-    },
-    {
-        text: "রাসূলুল্লাহ (সা) বলেছেন: সর্বোত্তম মানুষ হল তারা যারা তাদের পরিবারের কাছে সর্বোত্তম।",
-        reference: "তিরমিজি"
-    },
-    {
-        text: "জ্ঞান অর্জন করা প্রতিটি মুসলিম নর-নারীর জন্য বাধ্যতামূলক।",
-        reference: "ইবন মাজাহ"
-    },
-    {
-        text: "রাসূলুল্লাহ (সা) বলেছেন: কিয়ামত পর্যন্ত সব মানুষের মধ্যে সর্বোত্তম প্রজন্ম হল আমার যুগের মানুষ।",
-        reference: "বুখারি ও মুসলিম"
-    },
-];
-
-// Quranic verses
-const quranVerses = [
-    {
-        surah: 1,
-        ayah: 1,
-        arabic: "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
-        bangla: "পরম করুণাময় অতি দয়াশীল আল্লাহর নামে শুরু করছি"
-    },
-    {
-        surah: 112,
-        ayah: 1,
-        arabic: "قُلْ هُوَ اللَّهُ أَحَدٌ",
-        bangla: "বলুন, তিনি আল্লাহ, একক ও অনন্য"
-    },
-    {
-        surah: 2,
-        ayah: 255,
-        arabic: "اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ",
-        bangla: "আল্লাহ - তিনি ছাড়া কোনো উপাস্য নেই। তিনি চিরঞ্জীব, স্বনিয়ন্ত্রক।"
-    },
-];
-
-// Bangla names for 114 surahs (index 0 => surah 1)
-const surahBanglaNames = [
-    'আল-ফাতিহা', 'আল-বাকারা', 'আল-ইমরান', 'আন-নিসা', 'আল-মায়িদা', 'আল-আনআম', 'আল-আরাফ', 'আল-আনফাল', 'আত-তাওবা', 'ইউনুস',
-    'হুদ', 'ইউসুফ', 'আর-রাদ', 'ইব্রাহিম', 'আল-হিজর', 'আন-নাহল', 'ইসরা', 'আল-কাহফ', 'মারইয়াম', 'তাহা',
-    'আন-আম্বিয়া', 'আল-হজ্জ', 'আল-মুমিনুন', 'আন-নুর', 'আল-ফুরকান', "আশ-শু'আরা", 'আন-নামল', 'আল-কাসাস', 'আন-আনকাবুত', 'আর-রুম',
-    'লুকমান', 'আস-সাজদাহ', 'আল আহযাব', 'সাবা', 'ফাতির', 'ইয়াসিন', 'আস-সাফ্ফাত', 'সাদ', 'আজ-জুমার', 'গাফির',
-    'ফুসিলাত', 'আশ-শুরা', 'আজ-জুখরুফ', 'আদ-দুখান', 'আল-জাথিয়া', 'আল-আহকাফ', 'মুহাম্মদ', 'আল-ফাতহ', 'আল-হুজুরাত', 'কাফ',
-    'আদ-যারিয়াত', 'আত-তুর', 'আন-নাজম', 'আল-কামার', 'আর-রহমান', 'আল-ওয়াকিয়া', 'আল-হাদিৎ', 'আল-মুজাদিলা', 'আল-হাশর', 'আল-মুমতাহানা',
-    'আস-সাফ', 'আল-জুমুআহ', 'আল-মুনাফিকুন', 'আত-তাগাবুন', 'আত-তালাক', 'আত-তাহরীম', 'আল-মুল্ক', 'আল-ক্বালাম', 'আল-হাক্কা', 'আল-মারিজ',
-    'নূহ', 'আল-জিন', 'আল-মুজ্জাম্মিল', 'আল-মুদ্দাসসির', 'আল-কিয়ামাহ', 'আল-ইনসান', 'আল-মুর্সালাত', 'আন-নাবা', 'আন-নাজিয়াত', 'আবাসা',
-    'আত-তাকভীর', 'আল-ইনফিতার', 'আল-মুতফিফ্ফীন', 'আল-ইনশিকাক', 'আল-বুরুজ', 'আত-তারিক', 'আল-আলা', 'আল-গাশিয়া', 'আল-ফজর', 'আল-বালাদ',
-    'আশ-শামস', 'আল-লাইল', 'আদ-দুহা', 'আশ-শরহ', 'আত-তীন', 'আল-আলাক', 'আল-কদর', 'আল-বায়িন্নাহ', 'আজ-জালজালাহ', 'আল-আদিয়াত',
-    'আল-কারিয়া', 'আত-তাকাতুর', 'আল-আসর', 'আল-হুমাজার', 'আল-ফিল', 'কুরাইশ', 'আল-মাউন', 'আল-কাওসার', 'আল-কাফিরুন', 'আন-নাসর',
-    'আল-মাসাদ', 'আল-ইখলাস', 'আল-ফালাক', 'আন-নাস'
-];
-
-// Islamic quotes
-const islamicQuotes = [
-    "আল্লাহ যাদের ভালোবাসেন, তারা কখনো হারায় না, আর যারা আল্লাহকে হারায়, তারা সবকিছু হারায়।",
-    "ধৈর্য হল সুখ এবং সমৃদ্ধির চাবিকাঠি।",
-    "প্রতিটি কঠিন পরিস্থিতির সাথে সহজ আসে।",
-    "আপনার ভাই বা বোনকে সাহায্য করা আপনার সবচেয়ে বড় দায়িত্ব।",
-    "জ্ঞান হল শক্তি, এবং ধার্মিকতা হল সাফল্যের মাপকাঠি।",
-];
-
-// Dua collection
-const duas = [
-    {
-        title: "সকালের দোয়া",
-        category: "morning",
-        content: "আল্লাহুম্মা বিক আসবাহনা ওয়া বিক আমসাইনা...",
-        bengaliMeaning: "হে আল্লাহ, আমরা এবং সকালে তোমার সাথে প্রবেश করি এবং সন্ধ্যায় তোমার সাথে প্রবেশ করি..."
-    },
-    {
-        title: "সন্ধ্যার দোয়া",
-        category: "evening",
-        content: "আল্লাহুম্মা আস্সি থুমালহু ওয়া সিয়ানাহু...",
-        bengaliMeaning: "হে আল্লাহ, আমরা এই দিনকে তোমার সুরক্ষায় সমাপ্ত করছি..."
-    },
-    {
-        title: "নামাজের পরের দোয়া",
-        category: "prayer",
-        content: "আস্তাগফিরুল্লাহ আস্তাগফিরুল্লাহ আস্তাগফিরুল্লাহ...",
-        bengaliMeaning: "আমি আল্লাহর কাছে ক্ষমা চাই, আমি আল্লাহর কাছে ক্ষমা চাই..."
-    },
-    {
-        title: "রমজানের দোয়া",
-        category: "ramadan",
-        content: "আল্লাহুম্মা ইন্নাকা আফুউন তুহিব্বুল আফওয়া ফাআফু আন্না...",
-        bengaliMeaning: "হে আল্লাহ, তুমি ক্ষমাশীল এবং ক্ষমা করতে ভালোবাসো..."
-    },
-    {
-        title: "ভ্রমণের দোয়া",
-        category: "travel",
-        content: "বিসমিল্লাহি আরকাবু ওয়া আনজেহা...",
-        bengaliMeaning: "আল্লাহর নামে আমরা চড়ি এবং নেমে আসি..."
-    },
-];
-
-// Prayer times fallback data (used when API is unavailable)
-const prayerTimesFallback = {
-    dhaka: {
-        fajr: '05:30',
-        dhuhr: '12:30',
-        asr: '16:30',
-        maghrib: '18:45',
-        isha: '20:00'
-    },
-    chittagong: {
-        fajr: '05:35',
-        dhuhr: '12:35',
-        asr: '16:35',
-        maghrib: '18:50',
-        isha: '20:05'
-    },
-    sylhet: {
-        fajr: '05:25',
-        dhuhr: '12:25',
-        asr: '16:25',
-        maghrib: '18:40',
-        isha: '19:55'
-    },
-    khulna: {
-        fajr: '05:40',
-        dhuhr: '12:40',
-        asr: '16:40',
-        maghrib: '18:55',
-        isha: '20:10'
-    },
+// fallback local prayer times (Dhaka Standard)
+const PRAYER_FALLBACK = {
+    Fajr: '05:00',
+    Dhuhr: '12:30',
+    Asr: '16:30',
+    Maghrib: '18:45',
+    Isha: '20:00'
 };
 
-const prayerApiConfig = {
-    dhaka: { city: 'Dhaka' },
-    chittagong: { city: 'Chittagong' },
-    sylhet: { city: 'Sylhet' },
-    khulna: { city: 'Khulna' },
-    rajshahi: { city: 'Rajshahi' },
-    barisal: { city: 'Barisal' },
+const PRAYER_NAMES_BN = {
+    Fajr: 'ফজর',
+    Dhuhr: 'যোহর',
+    Asr: 'আসর',
+    Maghrib: 'মাগরিব',
+    Isha: 'ইশা'
 };
 
-const prayerTimeOrder = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
-let prayerTimerId = null;
-const prayerCache = {};
-const BANGLADESH_TIMEZONE_OFFSET_MINUTES = 6 * 60;
+const STATUS_OPTIONS = ['none', 'prayed', 'congregation', 'missed'];
+const BANGLADESH_TIMEZONE_OFFSET = 6 * 60; // UTC+6
 
-function getBangladeshNow() {
-    const localNow = new Date();
-    const utcMillis = localNow.getTime() + (localNow.getTimezoneOffset() * 60000);
-    return new Date(utcMillis + (BANGLADESH_TIMEZONE_OFFSET_MINUTES * 60000));
-}
+// API Base configuration
+const API_BASE = window.location.origin;
 
-// ========================================
-// INITIALIZATION
-// ========================================
+// ==========================================================================
+// CORE INITIALIZATION
+// ==========================================================================
 
 document.addEventListener('DOMContentLoaded', () => {
     initApp();
 });
 
-function initApp() {
-    applyTheme();
-    setupEventListeners();
-    loadSurahList();
-    updateDashboard();
-    updateNavigation();
-    loadBookmarks();
-    updateTasbihCounter();
-    setupScrollToTop();
-    updateIslamicDate();
-    updateRealtimeClock();
-    loadDuas();
+async function initApp() {
+    setupTheme();
+    setupNavigation();
     setupAuthListeners();
-    setupFAQ();
-    // Initialize tafsir section after surah list loads
-    setTimeout(() => initTafsirSection(), 500);
-}
-
-// ========================================
-// THEME MANAGEMENT
-// ========================================
-
-function toggleTheme() {
-    const newTheme = app.theme === 'light' ? 'dark' : 'light';
-    app.theme = newTheme;
-    localStorage.setItem('theme', newTheme);
-    applyTheme();
-}
-
-function applyTheme() {
-    const html = document.documentElement;
-    const themeBtn = document.getElementById('themeToggle');
+    setupDuaLibrary();
+    setupDuaFilters();
+    setupTasbihCounter();
+    setupZakatLedger();
+    setupQibla();
+    setupWorkspaceTabs();
+    setupQuranSearch();
     
-    if (app.theme === 'dark') {
-        document.body.classList.add('dark-mode');
-        themeBtn.textContent = '☀️';
+    // Global timers
+    setInterval(updateClocksAndTimers, 1000);
+    
+    // Load baseline data
+    await loadSurahCatalog();
+    
+    if (STATE.token) {
+        await syncWithServer();
     } else {
-        document.body.classList.remove('dark-mode');
-        themeBtn.textContent = '🌙';
+        updateGuestUI();
     }
+    
+    // Trigger initial calculation/load
+    await updateDashboardData();
+    
+    console.log('Islamic Assistant Workspace initialized.');
 }
 
-// ========================================
-// EVENT LISTENERS SETUP
-// ========================================
+// Helper: Get Bangladesh Current Time
+function getBangladeshNow() {
+    const localNow = new Date();
+    const utc = localNow.getTime() + (localNow.getTimezoneOffset() * 60000);
+    return new Date(utc + (BANGLADESH_TIMEZONE_OFFSET * 60000));
+}
 
-function setupEventListeners() {
-    // Theme toggle
-    document.getElementById('themeToggle').addEventListener('click', toggleTheme);
-    
-    // Auth button
-    document.getElementById('authBtn').addEventListener('click', () => openModal('authModal'));
-    
-    // Navigation
-    document.querySelectorAll('.nav-link').forEach(link => {
-        link.addEventListener('click', (e) => {
-            e.preventDefault();
-            const sectionId = link.getAttribute('href').substring(1);
-            navigateToSection(sectionId);
-        });
-    });
-    
-    // Refresh buttons
-    document.querySelectorAll('.refresh-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-            const target = btn.dataset.target;
-            if (target === 'dailyVerse') refreshVerse();
-            if (target === 'dailyHadith') refreshHadith();
-            if (target === 'dailyQuote') refreshQuote();
-        });
-    });
-    
-    // Tasbih counter
-    document.getElementById('tasbihBtn').addEventListener('click', incrementTasbih);
-    document.getElementById('resetTasbih').addEventListener('click', resetTasbih);
-    
-    // City selector
-    document.getElementById('citySelect').addEventListener('change', (e) => {
-        loadPrayerTimes(e.target.value);
-    });
+// ==========================================================================
+// API CLIENT IMPLEMENTATION
+// ==========================================================================
 
-    const prayerCityInput = document.getElementById('prayerCityInput');
-    if (prayerCityInput) {
-        prayerCityInput.addEventListener('change', (e) => {
-            loadPrayerTimes(e.target.value);
-            const homeSelector = document.getElementById('citySelect');
-            if (homeSelector) homeSelector.value = e.target.value;
-        });
+async function apiCall(endpoint, method = 'GET', body = null) {
+    const headers = { 'Content-Type': 'application/json' };
+    if (STATE.token) {
+        headers['Authorization'] = `Bearer ${STATE.token}`;
     }
     
-    // Quran surah selector (populated dynamically) — open surah in dedicated page
-    const surahSelectEl = document.getElementById('surahSelect');
-    if (surahSelectEl) {
-        surahSelectEl.addEventListener('change', (e) => {
-            const val = e.target.value;
-            if (val) {
-                // navigate to a dedicated surah page for long surahs
-                window.location.href = `surah.html?surah=${val}`;
+    const config = { method, headers };
+    if (body) {
+        config.body = JSON.stringify(body);
+    }
+    
+    try {
+        const response = await fetch(`${API_BASE}${endpoint}`, config);
+        const data = await response.json();
+        
+        if (!response.ok) {
+            if (response.status === 401) {
+                // Handle unauthorized / token expired
+                handleLogout();
+                showNotification('সেশন শেষ হয়েছে, অনুগ্রহ করে আবার লগইন করুন।', 'warning');
             }
-        });
+            throw new Error(data.error || `HTTP error ${response.status}`);
+        }
+        return data;
+    } catch (err) {
+        console.error(`API Call failed to ${endpoint}:`, err);
+        throw err;
     }
-
-    // Search and filters
-    document.getElementById('duaSearch').addEventListener('input', filterDuas);
-    document.getElementById('duaCategory').addEventListener('change', filterDuas);
 }
 
-// ========================================
-// NAVIGATION
-// ========================================
+// Sync local cache with backend
+async function syncWithServer() {
+    try {
+        // 1. Get Me / User profile
+        const user = await apiCall('/api/auth/me');
+        STATE.user = user;
+        localStorage.setItem('user', JSON.stringify(user));
+        
+        // 2. Get Settings
+        const settings = await apiCall('/api/settings');
+        STATE.settings = settings;
+        
+        // Apply default city select
+        const citySelect = document.getElementById('globalCitySelect');
+        const settingsCity = document.getElementById('settingsDefaultCity');
+        if (citySelect) citySelect.value = settings.default_city;
+        if (settingsCity) settingsCity.value = settings.default_city;
+        
+        // Apply default translation select
+        const settingsTrans = document.getElementById('settingsTranslation');
+        if (settingsTrans) settingsTrans.value = settings.translation_pref;
+        
+        // Apply theme
+        if (settings.theme !== STATE.settings.theme) {
+            setupTheme(settings.theme);
+        }
 
-function navigateToSection(sectionId) {
-    app.currentSection = sectionId;
+        // 3. Load user-specific database tables
+        STATE.bookmarks = await apiCall('/api/bookmarks');
+        STATE.reflections = await apiCall('/api/reflections');
+        STATE.tasbihLogs = await apiCall('/api/tasbih');
+        STATE.zakatLogs = await apiCall('/api/zakat');
+        
+        updateAuthUI();
+        showNotification('সার্ভার সিঙ্ক সফল হয়েছে।', 'success');
+    } catch (err) {
+        console.warn('Sync failed, using guest session:', err);
+        updateGuestUI();
+    }
+}
+
+function updateGuestUI() {
+    STATE.token = null;
+    STATE.user = null;
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    updateAuthUI();
+}
+
+// ==========================================================================
+// NAVIGATION & VIEW SWITCHING
+// ==========================================================================
+
+function setupNavigation() {
+    // Desktop & Mobile Navigation Switcher
+    const navItems = document.querySelectorAll('.nav-item');
+    navItems.forEach(item => {
+        item.addEventListener('click', (e) => {
+            e.preventDefault();
+            const targetSection = item.getAttribute('data-section');
+            navigateToSection(targetSection);
+        });
+    });
     
-    // Update nav links
-    document.querySelectorAll('.nav-link').forEach(link => {
-        link.classList.remove('active');
-        if (link.getAttribute('href') === `#${sectionId}`) {
-            link.classList.add('active');
+    // Mobile Drawer Toggle
+    const mobileToggle = document.getElementById('mobileToggle');
+    const sidebar = document.getElementById('sidebar');
+    if (mobileToggle && sidebar) {
+        mobileToggle.addEventListener('click', () => {
+            sidebar.classList.toggle('open');
+        });
+    }
+    
+    // Close sidebar clicking outside on mobile
+    document.addEventListener('click', (e) => {
+        if (sidebar && sidebar.classList.contains('open')) {
+            if (!sidebar.contains(e.target) && e.target !== mobileToggle) {
+                sidebar.classList.remove('open');
+            }
+        }
+    });
+
+    // Handle Global City Select changes
+    const globalCitySelect = document.getElementById('globalCitySelect');
+    if (globalCitySelect) {
+        globalCitySelect.addEventListener('change', async (e) => {
+            const city = e.target.value;
+            STATE.settings.default_city = city;
+            
+            // Sync setting with backend if logged in
+            if (STATE.token) {
+                try {
+                    await apiCall('/api/settings', 'POST', { default_city: city });
+                } catch (e) {
+                    console.error('Failed to sync city change', e);
+                }
+            }
+            
+            // Re-render relevant dashboards
+            await updateDashboardData();
+            showNotification(`নামাজের সময়সূচী ${BANGLADESH_CITIES[city].name} অনুযায়ী পরিবর্তিত হয়েছে।`);
+        });
+    }
+}
+
+async function navigateToSection(sectionId) {
+    STATE.currentSection = sectionId;
+    
+    // Update active nav items in sidebar
+    const navItems = document.querySelectorAll('.nav-item');
+    navItems.forEach(item => {
+        item.classList.remove('active');
+        if (item.getAttribute('data-section') === sectionId) {
+            item.classList.add('active');
         }
     });
     
-    // Scroll to section
-    const section = document.getElementById(sectionId);
-    if (section) {
-        section.scrollIntoView({ behavior: 'smooth' });
-    }
-}
-
-function updateNavigation() {
-    // Mobile: add navigation to sticky bottom
-    if (window.innerWidth <= 768) {
-        // Could implement bottom nav for mobile
-    }
-}
-
-// ========================================
-// DASHBOARD UPDATES
-// ========================================
-
-function updateDashboard() {
-    refreshVerse();
-    refreshHadith();
-    refreshQuote();
-    loadPrayerTimes('dhaka');
-    updateHijriDate();
-}
-
-function refreshVerse() {
-    const verse = quranVerses[Math.floor(Math.random() * quranVerses.length)];
-    const container = document.getElementById('dailyVerse');
-    container.innerHTML = `
-        <p class="arabic">${verse.arabic}</p>
-        <p class="bangla">${verse.bangla}</p>
-    `;
-}
-
-function refreshHadith() {
-    const hadith = hadiths[Math.floor(Math.random() * hadiths.length)];
-    const container = document.getElementById('dailyHadith');
-    container.innerHTML = `
-        <p class="hadith-text">"${hadith.text}"</p>
-        <p class="hadith-reference">— ${hadith.reference}</p>
-    `;
-}
-
-function refreshQuote() {
-    const quote = islamicQuotes[Math.floor(Math.random() * islamicQuotes.length)];
-    document.getElementById('dailyQuote').innerHTML = `<p class="quote-text">"${quote}"</p>`;
-}
-
-// ========================================
-// Prayer times
-// ========================================
-
-async function loadPrayerTimes(city = 'dhaka') {
-    const cityKey = prayerApiConfig[city] ? city : 'dhaka';
-    const cityName = bangladeshCities[cityKey]?.name || 'ঢাকা';
-    const fallback = prayerTimesFallback[cityKey] || prayerTimesFallback.dhaka;
-
-    if (prayerCache[cityKey]?.timings) {
-        renderPrayerTimes(cityKey, prayerCache[cityKey].timings, cityName, prayerCache[cityKey].meta);
-    }
-
-    try {
-        const apiCity = prayerApiConfig[cityKey].city;
-        const response = await fetch(`https://api.aladhan.com/v1/timingsByCity?city=${encodeURIComponent(apiCity)}&country=Bangladesh&method=2`);
-        const data = await response.json();
-        const timings = data?.data?.timings;
-        const readableDate = data?.data?.date?.readable || '';
-        if (!timings) throw new Error('Missing timings');
-
-        prayerCache[cityKey] = { timings, meta: readableDate };
-        renderPrayerTimes(cityKey, timings, cityName, readableDate);
-    } catch (error) {
-        console.error('Prayer API failed, using fallback:', error);
-        renderPrayerTimes(cityKey, fallback, cityName, 'Fallback');
-    }
-}
-
-function renderPrayerTimes(cityKey, timings, cityName, metaText = '') {
-    const fajr = timings.Fajr || timings.fajr || '05:30';
-    const dhuhr = timings.Dhuhr || timings.dhuhr || '12:30';
-    const asr = timings.Asr || timings.asr || '16:30';
-    const maghrib = timings.Maghrib || timings.maghrib || '18:45';
-    const isha = timings.Isha || timings.isha || '20:00';
-
-    const fieldMap = {
-        fajrTime: formatPrayerDisplayTime(fajr),
-        dhuhrTime: formatPrayerDisplayTime(dhuhr),
-        asrTime: formatPrayerDisplayTime(asr),
-        maghribTime: formatPrayerDisplayTime(maghrib),
-        ishaTime: formatPrayerDisplayTime(isha),
-    };
-
-    Object.entries(fieldMap).forEach(([id, value]) => {
-        const el = document.getElementById(id);
-        if (el) el.textContent = value;
+    // Toggle active sections in viewport
+    const sections = document.querySelectorAll('.workspace-section');
+    sections.forEach(sec => {
+        sec.classList.remove('active');
+        if (sec.getAttribute('id') === sectionId) {
+            sec.classList.add('active');
+        }
     });
-
-    const locationEl = document.getElementById('userLocation');
-    if (locationEl) {
-        locationEl.textContent = metaText ? `${cityName}, বাংলাদেশ • ${metaText}` : `${cityName}, বাংলাদেশ`;
+    
+    // Change Page Title in Header
+    const pageTitles = {
+        'dashboard': 'ড্যাশবোর্ড',
+        'prayer-tracker': 'নামাজ ট্র্যাকার',
+        'quran-workspace': 'কোরআন ও তাফসীর',
+        'dua-library': 'দোয়া লাইব্রেরি',
+        'tasbih-counter': 'তাসবীহ কাউন্টার',
+        'zakat-ledger': 'জাকাত লেজার',
+        'reflections-list': 'সংরক্ষিত অনুধাবনসমূহ',
+        'settings': 'অ্যাপলিকেশন সেটিংস'
+    };
+    
+    const titleEl = document.getElementById('pageTitle');
+    if (titleEl) {
+        titleEl.textContent = pageTitles[sectionId] || 'Islamic Assistant';
     }
-
-    updateNextPrayer({ fajr, dhuhr, asr, maghrib, isha }, cityKey);
+    
+    // Load section-specific view logic
+    if (sectionId === 'prayer-tracker') {
+        renderWeeklyPrayerGrid();
+    } else if (sectionId === 'tasbih-counter') {
+        renderTasbihHistory();
+    } else if (sectionId === 'zakat-ledger') {
+        renderZakatHistory();
+    } else if (sectionId === 'reflections-list') {
+        renderGlobalReflections();
+    } else if (sectionId === 'dashboard') {
+        await updateDashboardData();
+    }
+    
+    // Close sidebar on mobile after navigating
+    const sidebar = document.getElementById('sidebar');
+    if (sidebar) sidebar.classList.remove('open');
 }
 
-function updateNextPrayer(times, cityKey = 'dhaka') {
-    const now = getBangladeshNow();
-    const prayerList = buildPrayerTimeline(times, now);
-    // Sort by target time to ensure correct order
-    prayerList.sort((a, b) => a.target.getTime() - b.target.getTime());
-    const nextPrayer = prayerList.find(item => item.target > now) || prayerList[0];
-    const nextCountdown = document.getElementById('nextPrayerCountdown');
-    const nextPrayerInfo = document.getElementById('nextPrayerInfo');
-    const remaining = nextPrayer ? formatTimeRemaining(nextPrayer.target.getTime() - now.getTime()) : '00:00:00';
+// ==========================================================================
+// DESIGN SYSTEM & THEME
+// ==========================================================================
 
-    if (nextCountdown) {
-        nextCountdown.innerHTML = `
-            <div class="countdown-item">
-                <span class="prayer-name">পরবর্তী নামাজ: ${nextPrayer ? nextPrayer.name : '-'}</span>
-                <span class="prayer-time">${nextPrayer ? formatPrayerDisplayTime(nextPrayer.time) : '-'}</span>
+function setupTheme(themeOverride = null) {
+    const themeBtn = document.getElementById('themeToggleBtn');
+    const root = document.body;
+    
+    let currentTheme = themeOverride || localStorage.getItem('theme') || 'light';
+    STATE.settings.theme = currentTheme;
+    localStorage.setItem('theme', currentTheme);
+    
+    if (currentTheme === 'dark') {
+        root.classList.add('dark-mode');
+        if (themeBtn) themeBtn.textContent = '☀️';
+    } else {
+        root.classList.remove('dark-mode');
+        if (themeBtn) themeBtn.textContent = '🌙';
+    }
+    
+    if (themeBtn && !themeOverride) {
+        themeBtn.addEventListener('click', async () => {
+            const nextTheme = root.classList.contains('dark-mode') ? 'light' : 'dark';
+            setupTheme(nextTheme);
+            
+            if (STATE.token) {
+                try {
+                    await apiCall('/api/settings', 'POST', { theme: nextTheme });
+                } catch (e) {
+                    console.error('Failed to sync theme settings');
+                }
+            }
+        });
+    }
+}
+
+// ==========================================================================
+// USER AUTHENTICATION & SECURITY
+// ==========================================================================
+
+function setupAuthListeners() {
+    const authBtn = document.getElementById('sidebarAuthBtn');
+    const authModal = document.getElementById('authModal');
+    const closeModal = document.getElementById('closeAuthModal');
+    
+    if (authBtn) {
+        authBtn.addEventListener('click', () => {
+            if (STATE.token) {
+                if (confirm('আপনি কি নিশ্চিত যে লগআউট করতে চান?')) {
+                    handleLogout();
+                }
+            } else {
+                openAuthModal();
+            }
+        });
+    }
+    
+    if (closeModal) {
+        closeModal.addEventListener('click', () => {
+            if (authModal) authModal.classList.remove('active');
+        });
+    }
+    
+    // Login Submit
+    const loginForm = document.getElementById('loginForm');
+    if (loginForm) {
+        loginForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('loginEmail').value;
+            const password = document.getElementById('loginPassword').value;
+            
+            try {
+                const response = await apiCall('/api/auth/register', 'POST'); // just fallback
+            } catch (err) {}
+            
+            try {
+                const res = await apiCall('/api/auth/login', 'POST', { email, password });
+                STATE.token = res.token;
+                STATE.user = res.user;
+                localStorage.setItem('token', res.token);
+                localStorage.setItem('user', JSON.stringify(res.user));
+                
+                await syncWithServer();
+                if (authModal) authModal.classList.remove('active');
+                showNotification(`স্বাগতম, ${res.user.name}! আপনি সফলভাবে লগইন করেছেন।`, 'success');
+                loginForm.reset();
+            } catch (err) {
+                showNotification(err.message || 'লগইন ব্যর্থ হয়েছে। সঠিক ইমেইল ও পাসওয়ার্ড প্রদান করুন।', 'danger');
+            }
+        });
+    }
+    
+    // Register Submit
+    const registerForm = document.getElementById('registerForm');
+    if (registerForm) {
+        registerForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const name = document.getElementById('registerName').value;
+            const email = document.getElementById('registerEmail').value;
+            const password = document.getElementById('registerPassword').value;
+            const confirmPass = document.getElementById('registerConfirmPassword').value;
+            
+            if (password !== confirmPass) {
+                showNotification('পাসওয়ার্ড দুটি মেলেনি!', 'danger');
+                return;
+            }
+            
+            try {
+                const res = await apiCall('/api/auth/register', 'POST', { name, email, password });
+                STATE.token = res.token;
+                STATE.user = res.user;
+                localStorage.setItem('token', res.token);
+                localStorage.setItem('user', JSON.stringify(res.user));
+                
+                await syncWithServer();
+                if (authModal) authModal.classList.remove('active');
+                showNotification(`নিবন্ধন সফল হয়েছে, স্বাগতম ${name}!`, 'success');
+                registerForm.reset();
+            } catch (err) {
+                showNotification(err.message || 'নিবন্ধন ব্যর্থ হয়েছে।', 'danger');
+            }
+        });
+    }
+    
+    // Close modal clicking outside
+    document.addEventListener('click', (e) => {
+        if (e.target === authModal) {
+            authModal.classList.remove('active');
+        }
+    });
+}
+
+function openAuthModal() {
+    const authModal = document.getElementById('authModal');
+    if (authModal) {
+        authModal.classList.add('active');
+        setAuthTab('login');
+    }
+}
+
+function setAuthTab(tab) {
+    const btnLogin = document.getElementById('tabBtnLogin');
+    const btnRegister = document.getElementById('tabBtnRegister');
+    const formLogin = document.getElementById('loginForm');
+    const formRegister = document.getElementById('registerForm');
+    const modalTitle = document.getElementById('authModalTitle');
+    
+    if (tab === 'login') {
+        btnLogin.classList.add('active');
+        btnRegister.classList.remove('active');
+        formLogin.classList.add('active');
+        formRegister.classList.remove('active');
+        modalTitle.textContent = 'অ্যাকাউন্টে লগইন';
+    } else {
+        btnLogin.classList.remove('active');
+        btnRegister.classList.add('active');
+        formLogin.classList.remove('active');
+        formRegister.classList.add('active');
+        modalTitle.textContent = 'নতুন অ্যাকাউন্ট খুলুন';
+    }
+}
+
+function updateAuthUI() {
+    const nameEl = document.getElementById('profileName');
+    const roleEl = document.getElementById('profileRole');
+    const avatarEl = document.getElementById('userAvatar');
+    const authBtn = document.getElementById('sidebarAuthBtn');
+    
+    if (STATE.token && STATE.user) {
+        nameEl.textContent = STATE.user.name;
+        roleEl.textContent = STATE.user.is_premium ? 'প্রিমিয়াম সদস্য' : 'ফ্রি সংস্করণ';
+        avatarEl.textContent = STATE.user.name.charAt(0).toUpperCase();
+        authBtn.textContent = 'লগআউট';
+    } else {
+        nameEl.textContent = 'অতিথি ব্যবহারকারী';
+        roleEl.textContent = 'লগইন করুন';
+        avatarEl.textContent = 'G';
+        authBtn.textContent = 'লগইন করুন';
+    }
+}
+
+function handleLogout() {
+    STATE.token = null;
+    STATE.user = null;
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    
+    // Clear caching
+    STATE.bookmarks = [];
+    STATE.reflections = [];
+    STATE.prayerLogs = [];
+    STATE.tasbihLogs = [];
+    STATE.zakatLogs = [];
+    
+    updateAuthUI();
+    navigateToSection('dashboard');
+    showNotification('সফলভাবে লগআউট করা হয়েছে।');
+}
+
+// Simulate Premium Subscription
+async function handleSimulatePremium(plan) {
+    if (!STATE.token) {
+        openAuthModal();
+        showNotification('প্রিমিয়াম সংস্করণ ব্যবহারের জন্য প্রথমে লগইন করুন।', 'warning');
+        return;
+    }
+    
+    try {
+        const res = await apiCall('/api/auth/simulate-premium', 'POST', { plan });
+        STATE.user.is_premium = 1;
+        STATE.user.premium_expiry = res.premium_expiry;
+        localStorage.setItem('user', JSON.stringify(STATE.user));
+        
+        updateAuthUI();
+        
+        // Update settings premium display banner
+        const banner = document.getElementById('settingsPremiumStatus');
+        if (banner) {
+            const expiryDate = new Date(res.premium_expiry).toLocaleDateString('bn-BD');
+            banner.innerHTML = `<p style="color:var(--success-text);">অ্যাক্টিভ: <strong>প্রিমিয়াম সদস্যপদ</strong></p>
+                                <small class="text-muted">মেয়াদ শেষ হবে: ${expiryDate}</small>`;
+        }
+        showNotification('ধন্যবাদ! প্রিমিয়াম সাবস্ক্রিপশন সফলভাবে অনুকরণ করা হয়েছে।', 'success');
+    } catch (e) {
+        showNotification('সাবস্ক্রিপশন সফল হয়নি, পরে আবার চেষ্টা করুন।', 'danger');
+    }
+}
+
+// ==========================================================================
+// PRAYER TIMES ENGINE (ALADHAN INTEGRATION & LOGS)
+// ==========================================================================
+
+const prayerCache = {};
+async function getPrayerTimesForDate(cityKey, dateStr) {
+    // dateStr in YYYY-MM-DD format
+    // aladhan timing expects city, country, method
+    const config = BANGLADESH_CITIES[cityKey] || BANGLADESH_CITIES.dhaka;
+    const cacheKey = `${cityKey}_${dateStr}`;
+    
+    if (prayerCache[cacheKey]) {
+        return prayerCache[cacheKey];
+    }
+    
+    try {
+        // Parse date for API call (DD-MM-YYYY)
+        const parts = dateStr.split('-');
+        const formattedDate = `${parts[2]}-${parts[1]}-${parts[0]}`;
+        const url = `https://api.aladhan.com/v1/timings/${formattedDate}?city=${encodeURIComponent(config.apiCity)}&country=Bangladesh&method=2`;
+        const res = await fetch(url);
+        const data = await res.json();
+        
+        if (data && data.data && data.data.timings) {
+            const timings = data.data.timings;
+            // Clean up unneeded keys
+            const cleanTimings = {
+                Fajr: timings.Fajr,
+                Dhuhr: timings.Dhuhr,
+                Asr: timings.Asr,
+                Maghrib: timings.Maghrib,
+                Isha: timings.Isha
+            };
+            prayerCache[cacheKey] = cleanTimings;
+            return cleanTimings;
+        }
+        throw new Error('Invalid response structure');
+    } catch (e) {
+        console.warn('Prayer times API failed, using fallback:', e);
+        return PRAYER_FALLBACK;
+    }
+}
+
+// Convert YYYY-MM-DD and HH:MM to local Date Object
+function parsePrayerDateTime(dateString, timeString) {
+    const [year, month, day] = dateString.split('-').map(Number);
+    const [hour, minute] = timeString.split(':').map(Number);
+    // Base timezone offset config
+    const targetDate = new Date();
+    targetDate.setUTCFullYear(year, month - 1, day);
+    targetDate.setUTCHours(hour - 6, minute, 0, 0); // Convert BD time to UTC
+    return targetDate;
+}
+
+// Real-time top bar date and prayer countdowns
+async function updateClocksAndTimers() {
+    const now = getBangladeshNow();
+    
+    // Top Bar Clock Display
+    const dateStr = now.toLocaleDateString('bn-BD', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+    const gregEl = document.getElementById('gregorianDateStr');
+    if (gregEl) gregEl.textContent = dateStr;
+    
+    // Hijri Conversion Display
+    const hijri = gregorianToHijri(now);
+    const hijriMonths = ['মুহাররম', 'সফর', 'রবিউল আউয়াল', 'রবিউল সানি', 'জুমাদা আউয়াল', 'জুমাদা সানি', 'রজব', 'শা\'বান', 'রমজান', 'শাওয়াল', 'জুল কাইদাহ', 'জুল হিজ্জাহ'];
+    const hijriStr = `${toBengaliDigits(hijri.day)} ${hijriMonths[hijri.month - 1]} ${toBengaliDigits(hijri.year)} হিজরী`;
+    const hijriEl = document.getElementById('hijriDateStr');
+    if (hijriEl) hijriEl.textContent = hijriStr;
+    
+    // Next prayer calculations on Dashboard
+    const city = STATE.settings.default_city;
+    const todayStr = formatLocalDateKey(now);
+    const timings = await getPrayerTimesForDate(city, todayStr);
+    
+    // Build Timeline
+    const timeline = [];
+    Object.entries(timings).forEach(([name, val]) => {
+        timeline.push({
+            name,
+            timeStr: val,
+            dateObj: parsePrayerDateTime(todayStr, val)
+        });
+    });
+    
+    // Sort timeline chronological
+    timeline.sort((a,b) => a.dateObj - b.dateObj);
+    
+    // Find next prayer
+    let nextIndex = timeline.findIndex(item => item.dateObj > now);
+    let nextPrayer = null;
+    let timeDiffMs = 0;
+    let totalWindowMs = 0;
+    
+    if (nextIndex !== -1) {
+        nextPrayer = timeline[nextIndex];
+        const prevPrayer = nextIndex > 0 ? timeline[nextIndex - 1] : null;
+        timeDiffMs = nextPrayer.dateObj - now;
+        
+        if (prevPrayer) {
+            totalWindowMs = nextPrayer.dateObj - prevPrayer.dateObj;
+        } else {
+            // between midnight and Fajr
+            const yesterdayStr = formatLocalDateKey(new Date(now.getTime() - 86400000));
+            const yestTimings = await getPrayerTimesForDate(city, yesterdayStr);
+            const yestIsha = parsePrayerDateTime(yesterdayStr, yestTimings.Isha);
+            totalWindowMs = nextPrayer.dateObj - yestIsha;
+        }
+    } else {
+        // past Isha, next is tomorrow's Fajr
+        const tomorrowStr = formatLocalDateKey(new Date(now.getTime() + 86400000));
+        const tomTimings = await getPrayerTimesForDate(city, tomorrowStr);
+        nextPrayer = {
+            name: 'Fajr',
+            timeStr: tomTimings.Fajr,
+            dateObj: parsePrayerDateTime(tomorrowStr, tomTimings.Fajr)
+        };
+        timeDiffMs = nextPrayer.dateObj - now;
+        
+        const todayIsha = timeline[timeline.length - 1].dateObj;
+        totalWindowMs = nextPrayer.dateObj - todayIsha;
+    }
+    
+    // Update Dashboard UI
+    const nameEl = document.getElementById('dashNextPrayerName');
+    const timerEl = document.getElementById('dashNextPrayerCountdown');
+    const timeEl = document.getElementById('dashNextPrayerTime');
+    const progressEl = document.getElementById('dashNextPrayerProgress');
+    const cityEl = document.getElementById('activeCityBadge');
+    
+    if (nameEl) nameEl.textContent = PRAYER_NAMES_BN[nextPrayer.name];
+    if (timeEl) timeEl.textContent = `সময়সূচী: ${formatMeridiemTime(nextPrayer.timeStr)}`;
+    if (cityEl) cityEl.textContent = BANGLADESH_CITIES[city].name;
+    
+    if (timerEl) {
+        const totalSeconds = Math.max(0, Math.floor(timeDiffMs / 1000));
+        const hours = String(Math.floor(totalSeconds / 3600)).padStart(2, '0');
+        const minutes = String(Math.floor((totalSeconds % 3600) / 60)).padStart(2, '0');
+        const seconds = String(totalSeconds % 60).padStart(2, '0');
+        timerEl.textContent = `${hours}:${minutes}:${seconds}`;
+    }
+    
+    if (progressEl && totalWindowMs > 0) {
+        const elapsed = totalWindowMs - timeDiffMs;
+        const ratio = Math.max(0, Math.min(100, (elapsed / totalWindowMs) * 100));
+        progressEl.style.width = `${ratio}%`;
+    }
+}
+
+// Load and populate Dashboard and Tracker elements
+async function updateDashboardData() {
+    // Verse & Hadith setup
+    if (document.getElementById('dashVerseBody').children[0].textContent === 'Loading...') {
+        refreshVerse();
+        refreshHadith();
+    }
+    
+    // Render Today Checklist (for quick logging)
+    await renderTodayChecklist();
+    
+    // Render stats
+    updateDashboardStats();
+}
+
+async function renderTodayChecklist() {
+    const container = document.getElementById('dashPrayerChecklist');
+    if (!container) return;
+    
+    const now = getBangladeshNow();
+    const todayStr = formatLocalDateKey(now);
+    
+    // Fetch logs from server/guest cache
+    let logs = [];
+    if (STATE.token) {
+        try {
+            logs = await apiCall(`/api/prayer-logs?startDate=${todayStr}&endDate=${todayStr}`);
+        } catch (e) {
+            logs = STATE.prayerLogs.filter(l => l.date === todayStr);
+        }
+    } else {
+        logs = STATE.prayerLogs.filter(l => l.date === todayStr);
+    }
+    
+    // Loop over checklist rows in HTML
+    const rows = container.querySelectorAll('.checklist-row');
+    rows.forEach(row => {
+        const prayer = row.getAttribute('data-prayer');
+        const currentLog = logs.find(l => l.prayer.toLowerCase() === prayer.toLowerCase());
+        const activeStatus = currentLog ? currentLog.status : 'none';
+        
+        const options = row.querySelectorAll('.chk-opt');
+        options.forEach(opt => {
+            const status = opt.getAttribute('data-status');
+            opt.classList.remove('active');
+            if (status === activeStatus) {
+                opt.classList.add('active');
+            }
+            
+            // Re-bind click listener
+            opt.onclick = async () => {
+                const nextStatus = opt.classList.contains('active') ? 'none' : status;
+                await logPrayerStatus(todayStr, prayer, nextStatus);
+                await renderTodayChecklist();
+                updateDashboardStats();
+            };
+        });
+    });
+}
+
+async function logPrayerStatus(dateStr, prayer, status) {
+    if (STATE.token) {
+        try {
+            await apiCall('/api/prayer-logs', 'POST', { date: dateStr, prayer, status });
+            // Update cache
+            const index = STATE.prayerLogs.findIndex(l => l.date === dateStr && l.prayer.toLowerCase() === prayer.toLowerCase());
+            if (index !== -1) {
+                STATE.prayerLogs[index].status = status;
+            } else {
+                STATE.prayerLogs.push({ date: dateStr, prayer, status });
+            }
+        } catch (e) {
+            showNotification('নামাজ লগ সিঙ্ক করা যায়নি।', 'danger');
+        }
+    } else {
+        // Guest mode fallback
+        const index = STATE.prayerLogs.findIndex(l => l.date === dateStr && l.prayer.toLowerCase() === prayer.toLowerCase());
+        if (index !== -1) {
+            STATE.prayerLogs[index].status = status;
+        } else {
+            STATE.prayerLogs.push({ date: dateStr, prayer, status });
+        }
+        localStorage.setItem('prayer_logs_guest', JSON.stringify(STATE.prayerLogs));
+        showNotification('লগ অফলাইনে সংরক্ষণ করা হয়েছে। অ্যাকাউন্টে সিঙ্ক করতে লগইন করুন।', 'warning');
+    }
+}
+
+// Generate Monday-Sunday range for grid view
+async function renderWeeklyPrayerGrid() {
+    const tbody = document.getElementById('weeklyPrayerTableBody');
+    if (!tbody) return;
+    
+    tbody.innerHTML = '<tr><td colspan="6" class="text-center">লোড হচ্ছে...</td></tr>';
+    
+    const now = getBangladeshNow();
+    
+    // Calculate start of week (Sunday)
+    const sunday = new Date(now.getTime());
+    const dayOfWeek = sunday.getDay(); // 0 is Sunday, 6 is Saturday
+    sunday.setDate(sunday.getDate() - dayOfWeek);
+    
+    // Create 7 dates list
+    const dates = [];
+    for (let i = 0; i < 7; i++) {
+        const d = new Date(sunday.getTime());
+        d.setDate(d.getDate() + i);
+        dates.push(formatLocalDateKey(d));
+    }
+    
+    // Fetch logs range
+    let logs = [];
+    if (STATE.token) {
+        try {
+            logs = await apiCall(`/api/prayer-logs?startDate=${dates[0]}&endDate=${dates[6]}`);
+            STATE.prayerLogs = logs; // sync cache
+        } catch (e) {
+            logs = STATE.prayerLogs;
+        }
+    } else {
+        logs = STATE.prayerLogs;
+    }
+    
+    // Render rows
+    let tableHtml = '';
+    let completedCount = 0;
+    const totalPrayers = 7 * 5;
+    
+    dates.forEach(dStr => {
+        const dateObj = new Date(dStr);
+        const dayLabel = dateObj.toLocaleDateString('bn-BD', { weekday: 'long', day: 'numeric', month: 'numeric' });
+        const isToday = dStr === formatLocalDateKey(now);
+        
+        tableHtml += `<tr class="${isToday ? 'bg-primary-light font-weight-bold' : ''}">
+            <td>${dayLabel}</td>
+        `;
+        
+        ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'].forEach(pr => {
+            const match = logs.find(l => l.date === dStr && l.prayer.toLowerCase() === pr.toLowerCase());
+            const status = match ? match.status : 'none';
+            
+            if (status === 'prayed' || status === 'congregation') {
+                completedCount++;
+            }
+            
+            const badgeClass = `status-${status}`;
+            const labelMap = { none: 'লগ করুন', prayed: 'আদায়', congregation: 'জামাত', missed: 'কাজা' };
+            
+            tableHtml += `
+                <td>
+                    <button class="log-cell-btn ${badgeClass}" onclick="cyclePrayerCellStatus('${dStr}', '${pr}', '${status}')">
+                        ${labelMap[status]}
+                    </button>
+                </td>
+            `;
+        });
+        
+        tableHtml += '</tr>';
+    });
+    
+    tbody.innerHTML = tableHtml;
+    
+    // Update stats highlight
+    const ratio = Math.round((completedCount / totalPrayers) * 100);
+    const ratioEl = document.getElementById('weeklyCompletionRatio');
+    if (ratioEl) ratioEl.textContent = `${toBengaliDigits(ratio)}%`;
+}
+
+async function cyclePrayerCellStatus(dateStr, prayer, currentStatus) {
+    const currentIndex = STATUS_OPTIONS.indexOf(currentStatus);
+    const nextStatus = STATUS_OPTIONS[(currentIndex + 1) % STATUS_OPTIONS.length];
+    
+    await logPrayerStatus(dateStr, prayer, nextStatus);
+    await renderWeeklyPrayerGrid();
+}
+
+function updateDashboardStats() {
+    const countEl = document.getElementById('dashTodayTasbihCount');
+    if (countEl) {
+        if (STATE.token) {
+            // Count total log count for today
+            const todayStr = formatLocalDateKey(getBangladeshNow());
+            const todayCount = STATE.tasbihLogs
+                .filter(l => l.date === todayStr)
+                .reduce((sum, item) => sum + item.count, 0);
+            countEl.textContent = toBengaliDigits(todayCount);
+        } else {
+            countEl.textContent = toBengaliDigits(STATE.tasbihCount);
+        }
+    }
+    
+    // Dashboard reflections
+    const reflContainer = document.getElementById('dashReflectionsList');
+    if (reflContainer) {
+        if (STATE.reflections.length === 0) {
+            reflContainer.innerHTML = '<p class="empty-text text-muted">কোনো অনুধাবন সংরক্ষণ করা হয়নি।</p>';
+        } else {
+            const list = STATE.reflections.slice(0, 3).map(r => `
+                <div class="compact-list-item" onclick="navigateToSection('reflections-list')">
+                    <strong>সূরা ${r.surah}:${r.ayah}</strong>
+                    <p class="text-muted text-truncate">${r.text.substring(0, 60)}...</p>
+                </div>
+            `).join('');
+            reflContainer.innerHTML = list;
+        }
+    }
+}
+
+// ==========================================================================
+// QURAN WORKSPACE & SPLIT PANE READER
+// ==========================================================================
+
+async function loadSurahCatalog() {
+    try {
+        const res = await fetch('https://api.alquran.cloud/v1/surah');
+        const json = await res.json();
+        
+        // Map Arabic catalog into Bangla display catalog
+        const chapters = json.data || [];
+        const surahBanglaNames = [
+            'আল-ফাতিহা', 'আল-বাকারা', 'আল-ইমরান', 'আন-নিসা', 'আল-মায়িদা', 'আল-আনআম', 'আল-আরাফ', 'আল-আনফাল', 'আত-তাওবা', 'ইউনুস',
+            'হুদ', 'ইউসুফ', 'আর-রাদ', 'ইব্রাহিম', 'আল-হিজর', 'আন-নাহল', 'ইসরা', 'আল-কাহফ', 'মারইয়াম', 'তাহা',
+            'আন-আম্বিয়া', 'আল-হজ্জ', 'আল-মুমিনুন', 'আন-নুর', 'আল-ফুরকান', "আশ-শু'আরা", 'আন-নামল', 'আল-কাসাস', 'আন-আনকাবুত', 'আর-রুম',
+            'লুকমান', 'আস-সাজদাহ', 'আল আহযাব', 'সাবা', 'ফাতির', 'ইয়াসিন', 'আস-সাফ্ফাত', 'সাদ', 'আজ-জুমার', 'গাফির',
+            'ফুসিলাত', 'আশ-শুরা', 'আজ-জুখরুফ', 'আদ-দুখান', 'আল-জাথিয়া', 'আল-আহকাফ', 'মুহাম্মদ', 'আল-ফাতহ', 'আল-হুজুরাত', 'কাফ',
+            'আদ-যারিয়াত', 'আত-তুর', 'আন-নাজম', 'আল-কামার', 'আর-রহমান', 'আল-ওয়াকিয়া', 'আল-হাদিৎ', 'আল-মুজাদিলা', 'আল-হাশর', 'আল-মুমতাহানা',
+            'আস-সাফ', 'আল-জুমুআহ', 'আল-মুনাফিকুন', 'আত-তাগাবুন', 'আত-তালাক', 'আত-তাহরীম', 'আল-মুল্ক', 'আল-ক্বালাম', 'আল-হাক্কা', 'আল-মারিজ',
+            'নূহ', 'আল-জিন', 'আল-মুজ্জাম্মিল', 'আল-মুদ্দাসসির', 'আল-কিয়ামাহ', 'আল-ইনসান', 'আল-মুর্সালাত', 'আন-নাবা', 'আন-নাজিয়াত', 'আবাসা',
+            'আত-তាកভীর', 'আল-ইনফিতার', 'আল-মুতফিফ্ফীন', 'আল-ইনশিকাক', 'আল-বুরুজ', 'আত-তারিক', 'আল-আলা', 'আল-গাশিয়া', 'আল-ফজর', 'আল-বালাদ',
+            'আশ-শামস', 'আল-লাইল', 'আদ-দুহা', 'আশ-শরহ', 'আত-তীন', 'আল-আলাক', 'আল-কদর', 'আল-বায়িন্নাহ', 'আজ-জালজালাহ', 'আল-আদিয়াত',
+            'আল-কারিয়া', 'আত-তাকাতুর', 'আল-আসর', 'আল-হুমাজার', 'আল-ফিল', 'কুরাইশ', 'আল-মাউন', 'আল-কাওসার', 'আল-কাফিরুন', 'আন-নাসর',
+            'আল-মাসাদ', 'আল-ইখলাস', 'আল-ফালাক', 'আন-নাস'
+        ];
+        
+        STATE.surahCatalog = chapters.map(ch => ({
+            number: ch.number,
+            banglaName: surahBanglaNames[ch.number - 1] || ch.name,
+            englishName: ch.englishName,
+            englishMeaning: ch.englishNameTranslation || '',
+            arabicName: ch.name,
+            ayahCount: ch.numberOfAyahs
+        }));
+        
+        populateSurahSelectors();
+    } catch (e) {
+        console.error('Failed to load surah catalog:', e);
+        showNotification('কোরআনের সূচীপত্র লোড করা যায়নি। অফলাইন মুডে রয়েছেন।', 'danger');
+    }
+}
+
+function populateSurahSelectors() {
+    const selector = document.getElementById('surahSelector');
+    if (!selector) return;
+    
+    selector.innerHTML = '<option value="">সূরা নির্বাচন করুন</option>';
+    STATE.surahCatalog.forEach(ch => {
+        const opt = document.createElement('option');
+        opt.value = ch.number;
+        opt.textContent = `${ch.number}. ${ch.banglaName} (${ch.englishName})`;
+        selector.appendChild(opt);
+    });
+    
+    selector.onchange = (e) => {
+        if (e.target.value) {
+            loadSurahWorkspace(e.target.value);
+        }
+    };
+}
+
+async function loadSurahWorkspace(surahNumber) {
+    const listContainer = document.getElementById('quranAyahsList');
+    if (listContainer) {
+        listContainer.innerHTML = '<div class="empty-state"><h4>লোড হচ্ছে...</h4></div>';
+    }
+    
+    try {
+        const isBn = STATE.settings.translation_pref === 'bn';
+        const translationSet = isBn ? 'bn.bengali' : 'en.ahmedali';
+        
+        const [arabRes, bnRes] = await Promise.all([
+            fetch(`https://api.alquran.cloud/v1/surah/${surahNumber}/quran-uthmani`),
+            fetch(`https://api.alquran.cloud/v1/surah/${surahNumber}/${translationSet}`)
+        ]);
+        const [arabJson, bnJson] = await Promise.all([arabRes.json(), bnRes.json()]);
+        
+        const arabAyahs = (arabJson && arabJson.data) ? arabJson.data.ayahs : [];
+        const bnAyahs = (bnJson && bnJson.data) ? bnJson.data.ayahs : [];
+        
+        const ayahs = arabAyahs.map((a, i) => ({
+            numberInSurah: a.numberInSurah,
+            number: a.number,
+            arabic: a.text,
+            translation: bnAyahs[i] ? bnAyahs[i].text : ''
+        }));
+        
+        const catalogEntry = STATE.surahCatalog.find(s => s.number == surahNumber);
+        STATE.currentSurah = {
+            number: surahNumber,
+            title: catalogEntry ? catalogEntry.banglaName : `সূরা ${surahNumber}`,
+            ayahs
+        };
+        
+        renderQuranAyahs(STATE.currentSurah.title, ayahs);
+    } catch (e) {
+        console.error('Failed to load surah verses', e);
+        if (listContainer) {
+            listContainer.innerHTML = '<div class="empty-state"><h3>লোড করা ব্যর্থ হয়েছে।</h3></div>';
+        }
+    }
+}
+
+function renderQuranAyahs(title, ayahs) {
+    const container = document.getElementById('quranAyahsList');
+    if (!container) return;
+    
+    let html = `<div class="surah-heading-card"><h3>${title}</h3></div>`;
+    
+    ayahs.forEach(a => {
+        const isBookmarked = STATE.bookmarks.some(b => b.surah == STATE.currentSurah.number && b.ayah == a.numberInSurah);
+        const hasNotes = STATE.reflections.some(r => r.surah == STATE.currentSurah.number && r.ayah == a.numberInSurah);
+        
+        html += `
+            <div class="ayah-workspace-card" id="ayahCard-${a.numberInSurah}">
+                <div class="ayah-header">
+                    <span>${STATE.currentSurah.number}:${a.numberInSurah}</span>
+                </div>
+                <div class="ayah-arabic" dir="rtl">${a.arabic}</div>
+                <div class="ayah-translation">${a.translation}</div>
+                <div class="ayah-action-bar">
+                    <button class="ayah-action-btn bookmark-btn ${isBookmarked ? 'active' : ''}" 
+                        onclick="toggleBookmarkAction(${STATE.currentSurah.number}, ${a.numberInSurah}, '${escapeSingleQuotes(a.translation || a.arabic)}')">
+                        ${isBookmarked ? '🔖 বুকমার্ক করা' : '🔖 বুকমার্ক'}
+                    </button>
+                    <button class="ayah-action-btn" onclick="selectTafsirAyah(${STATE.currentSurah.number}, ${a.numberInSurah})">📖 তাফসীর দেখুন</button>
+                    <button class="ayah-action-btn ${hasNotes ? 'active' : ''}" onclick="selectReflectionAyah(${STATE.currentSurah.number}, ${a.numberInSurah})">📝 অনুধাবন / নোট</button>
+                </div>
+            </div>
+        `;
+    });
+    
+    container.innerHTML = html;
+}
+
+function escapeSingleQuotes(str) {
+    return str.replace(/'/g, "\\'");
+}
+
+// Bookmark toggler
+async function toggleBookmarkAction(surah, ayah, text) {
+    const isBookmarked = STATE.bookmarks.some(b => b.surah == surah && b.ayah == ayah);
+    
+    if (isBookmarked) {
+        // Delete
+        if (STATE.token) {
+            try {
+                await apiCall(`/api/bookmarks/${surah}/${ayah}`, 'DELETE');
+                STATE.bookmarks = STATE.bookmarks.filter(b => !(b.surah == surah && b.ayah == ayah));
+            } catch (e) {
+                showNotification('বুকমার্ক মুছে ফেলা যায়নি।', 'danger');
+            }
+        } else {
+            STATE.bookmarks = STATE.bookmarks.filter(b => !(b.surah == surah && b.ayah == ayah));
+            localStorage.setItem('bookmarks_guest', JSON.stringify(STATE.bookmarks));
+        }
+        showNotification('বুকমার্ক মুছে ফেলা হয়েছে।');
+    } else {
+        // Add
+        if (STATE.token) {
+            try {
+                await apiCall('/api/bookmarks', 'POST', { surah, ayah, text });
+                STATE.bookmarks.push({ surah, ayah, text });
+            } catch (e) {
+                showNotification('বুকমার্ক সংরক্ষণ করা যায়নি।', 'danger');
+            }
+        } else {
+            STATE.bookmarks.push({ surah, ayah, text, created_at: new Date().toISOString() });
+            localStorage.setItem('bookmarks_guest', JSON.stringify(STATE.bookmarks));
+        }
+        showNotification('বুকমার্ক সংরক্ষণ করা হয়েছে।', 'success');
+    }
+    
+    // Re-render
+    if (STATE.currentSurah && STATE.currentSurah.number == surah) {
+        renderQuranAyahs(STATE.currentSurah.title, STATE.currentSurah.ayahs);
+    }
+}
+
+// Workspace tab manager
+function setupWorkspaceTabs() {
+    const tabs = document.querySelectorAll('.pane-tab');
+    tabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+            tabs.forEach(t => t.classList.remove('active'));
+            tab.classList.add('active');
+            
+            const tabId = tab.getAttribute('data-tab');
+            document.querySelectorAll('.pane-tab-content').forEach(c => {
+                c.classList.remove('active');
+                if (c.getAttribute('id') === tabId) {
+                    c.classList.add('active');
+                }
+            });
+        });
+    });
+}
+
+// Quran Search Engine
+function setupQuranSearch() {
+    const input = document.getElementById('quranSearchInput');
+    if (!input) return;
+    
+    let debounceTimer = null;
+    input.addEventListener('input', (e) => {
+        clearTimeout(debounceTimer);
+        const query = e.target.value.trim().toLowerCase();
+        
+        if (query.length < 2) {
+            if (STATE.currentSurah) {
+                renderQuranAyahs(STATE.currentSurah.title, STATE.currentSurah.ayahs);
+            }
+            return;
+        }
+        
+        debounceTimer = setTimeout(() => {
+            searchQuranContent(query);
+        }, 300);
+    });
+}
+
+function searchQuranContent(query) {
+    if (!STATE.currentSurah) return;
+    
+    const filtered = STATE.currentSurah.ayahs.filter(a => {
+        return a.translation.toLowerCase().includes(query) || 
+               a.numberInSurah.toString().includes(query);
+    });
+    
+    renderQuranAyahs(`${STATE.currentSurah.title} — অনুসন্ধান ফলাফল`, filtered);
+}
+
+// Tafsir Loading API
+async function selectTafsirAyah(surah, ayah) {
+    // Switch to Tafsir Tab
+    const tabBtn = document.querySelector('.pane-tab[data-tab="tafsir-tab"]');
+    if (tabBtn) tabBtn.click();
+    
+    const titleEl = document.getElementById('tafsirTitle');
+    const bodyEl = document.getElementById('tafsirBody');
+    const transBtn = document.getElementById('translateTafsirBtn');
+    
+    if (titleEl) titleEl.textContent = `সূরা ${surah} : আয়াত ${ayah}`;
+    if (bodyEl) bodyEl.innerHTML = '<p class="text-muted">তাফসীর লোড হচ্ছে...</p>';
+    if (transBtn) transBtn.disabled = true;
+    
+    STATE.activeAyah = { surah, ayah };
+    
+    try {
+        const cacheKey = `${surah}:${ayah}`;
+        let tafsirText = '';
+        
+        // Fetch Arabic Tafsir Al-Muyassar
+        const res = await fetch(`https://api.alquran.cloud/v1/ayah/${cacheKey}/ar.muyassar`);
+        const json = await res.json();
+        
+        if (json && json.data && json.data.text) {
+            tafsirText = json.data.text;
+            if (bodyEl) {
+                bodyEl.innerHTML = `
+                    <div class="tafsir-source-block">
+                        <strong>তাফসীরে আল-মুয়াসসার (আরবি):</strong>
+                        <p class="arabic-quote font-italic" dir="rtl" style="margin-top:10px;">${tafsirText}</p>
+                    </div>
+                `;
+            }
+            if (transBtn) transBtn.disabled = false;
+        } else {
+            bodyEl.innerHTML = '<p class="text-muted">দুঃখিত, তাফসীর পাওয়া যায়নি।</p>';
+        }
+    } catch (e) {
+        console.error('Failed to load tafsir', e);
+        bodyEl.innerHTML = '<p class="text-muted">তাফসীর লোড করতে অনলাইন সংযোগ চেক করুন।</p>';
+    }
+}
+
+// Translation Tafsir API MyMemory
+const translateTafsirBtn = document.getElementById('translateTafsirBtn');
+if (translateTafsirBtn) {
+    translateTafsirBtn.onclick = async () => {
+        if (!STATE.activeAyah) return;
+        
+        const bodyEl = document.getElementById('tafsirBody');
+        const arabicP = bodyEl.querySelector('.arabic-quote');
+        
+        if (!arabicP) return;
+        
+        translateTafsirBtn.disabled = true;
+        translateTafsirBtn.textContent = 'অনুবাদ হচ্ছে...';
+        
+        const textToTranslate = arabicP.textContent;
+        
+        try {
+            const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(textToTranslate)}&langpair=ar|bn`;
+            const res = await fetch(url);
+            const data = await res.json();
+            
+            if (data && data.responseData && data.responseData.translatedText) {
+                // Remove old translation
+                const oldT = bodyEl.querySelector('.tafsir-translated-bn');
+                if (oldT) oldT.remove();
+                
+                const div = document.createElement('div');
+                div.className = 'tafsir-translated-bn';
+                div.style.cssText = 'margin-top:12px; padding:10px; border-left:3px solid var(--primary); background:var(--none-bg); font-size:11px;';
+                div.innerHTML = `<strong>বঙ্গানুবাদ (স্বয়ংক্রিয়):</strong><p style="margin-top:4px;">${data.responseData.translatedText}</p>`;
+                bodyEl.appendChild(div);
+                
+                showNotification('তাফসীর বাংলায় অনুবাদ করা হয়েছে।');
+            }
+        } catch (e) {
+            showNotification('অনুবাদ ব্যর্থ হয়েছে।', 'danger');
+        } finally {
+            translateTafsirBtn.disabled = false;
+            translateTafsirBtn.textContent = 'অনুবাদ করুন (MyMemory API)';
+        }
+    };
+}
+
+// Reflections / Note Editor
+function selectReflectionAyah(surah, ayah) {
+    const tabBtn = document.querySelector('.pane-tab[data-tab="notes-tab"]');
+    if (tabBtn) tabBtn.click();
+    
+    const titleEl = document.getElementById('reflectionAyahTitle');
+    const inputGroup = document.getElementById('reflectionInputGroup');
+    const textArea = document.getElementById('reflectionTextArea');
+    
+    if (titleEl) titleEl.textContent = `আয়াত ${surah}:${ayah} সম্পর্কে অনুধাবন`;
+    if (inputGroup) inputGroup.classList.remove('hidden');
+    
+    STATE.activeAyah = { surah, ayah };
+    
+    // Load existing reflection
+    const match = STATE.reflections.find(r => r.surah == surah && r.ayah == ayah);
+    if (textArea) {
+        textArea.value = match ? match.text : '';
+    }
+    
+    renderAyahReflectionHistory(surah, ayah);
+}
+
+function renderAyahReflectionHistory(surah, ayah) {
+    const container = document.getElementById('reflectionHistoryList');
+    if (!container) return;
+    
+    const match = STATE.reflections.find(r => r.surah == surah && r.ayah == ayah);
+    if (!match) {
+        container.innerHTML = '<p class="text-muted">এই আয়াতের উপরে কোনো নোট নেই।</p>';
+    } else {
+        container.innerHTML = `
+            <div class="reflection-item-row" style="background:var(--none-bg); padding:10px; border-radius:4px;">
+                <p class="reflection-item-text" style="font-size:12px;">${match.text}</p>
+                <div style="display:flex; justify-content:space-between; margin-top:8px;">
+                    <small class="text-muted">${new Date(match.created_at || new Date()).toLocaleDateString('bn-BD')}</small>
+                    <button class="btn btn-danger btn-sm" onclick="deleteReflection(${surah}, ${ayah})">মুছুন</button>
+                </div>
             </div>
         `;
     }
+}
 
-    if (nextPrayerInfo) {
-        nextPrayerInfo.textContent = nextPrayer
-            ? `${nextPrayer.name} • ${formatPrayerDisplayTime(nextPrayer.time)} • বাকি ${remaining}`
-            : 'কোনো নামাজের তথ্য নেই';
+// Save Reflection click handler
+const saveReflectionBtn = document.getElementById('saveReflectionBtn');
+if (saveReflectionBtn) {
+    saveReflectionBtn.onclick = async () => {
+        if (!STATE.activeAyah) return;
+        const textArea = document.getElementById('reflectionTextArea');
+        const text = textArea.value.trim();
+        const { surah, ayah } = STATE.activeAyah;
+        
+        if (!text) {
+            showNotification('দয়া করে কিছু নোট টাইপ করুন।', 'warning');
+            return;
+        }
+        
+        if (STATE.token) {
+            try {
+                await apiCall('/api/reflections', 'POST', { surah, ayah, text });
+                const index = STATE.reflections.findIndex(r => r.surah == surah && r.ayah == ayah);
+                if (index !== -1) {
+                    STATE.reflections[index].text = text;
+                } else {
+                    STATE.reflections.push({ surah, ayah, text, created_at: new Date().toISOString() });
+                }
+            } catch (e) {
+                showNotification('অনুধাবন সংরক্ষণ করা যায়নি।', 'danger');
+                return;
+            }
+        } else {
+            const index = STATE.reflections.findIndex(r => r.surah == surah && r.ayah == ayah);
+            if (index !== -1) {
+                STATE.reflections[index].text = text;
+            } else {
+                STATE.reflections.push({ surah, ayah, text, created_at: new Date().toISOString() });
+            }
+            localStorage.setItem('reflections_guest', JSON.stringify(STATE.reflections));
+        }
+        
+        showNotification('অনুধাবন সফলভাবে সংরক্ষিত হয়েছে।', 'success');
+        renderAyahReflectionHistory(surah, ayah);
+        updateDashboardStats();
+        
+        // Re-render ayah list to update button state
+        if (STATE.currentSurah && STATE.currentSurah.number == surah) {
+            renderQuranAyahs(STATE.currentSurah.title, STATE.currentSurah.ayahs);
+        }
+    };
+}
+
+async function deleteReflection(surah, ayah) {
+    if (!confirm('আপনি কি এই নোটটি ডিলিট করতে চান?')) return;
+    
+    if (STATE.token) {
+        try {
+            await apiCall(`/api/reflections/${surah}/${ayah}`, 'DELETE');
+            STATE.reflections = STATE.reflections.filter(r => !(r.surah == surah && r.ayah == ayah));
+        } catch (e) {
+            showNotification('নোটটি মোছা সম্ভব হয়নি।', 'danger');
+            return;
+        }
+    } else {
+        STATE.reflections = STATE.reflections.filter(r => !(r.surah == surah && r.ayah == ayah));
+        localStorage.setItem('reflections_guest', JSON.stringify(STATE.reflections));
+    }
+    
+    showNotification('নোটটি ডিলিট করা হয়েছে।');
+    
+    const textArea = document.getElementById('reflectionTextArea');
+    if (textArea) textArea.value = '';
+    
+    renderAyahReflectionHistory(surah, ayah);
+    updateDashboardStats();
+    
+    if (STATE.currentSurah && STATE.currentSurah.number == surah) {
+        renderQuranAyahs(STATE.currentSurah.title, STATE.currentSurah.ayahs);
     }
 }
 
-function buildPrayerTimeline(times, baseDate = new Date()) {
-    const entries = [
-        { name: 'ফজর', time: times.fajr || times.Fajr },
-        { name: 'যোহর', time: times.dhuhr || times.Dhuhr },
-        { name: 'আসর', time: times.asr || times.Asr },
-        { name: 'মাগরিব', time: times.maghrib || times.Maghrib },
-        { name: 'ইশা', time: times.isha || times.Isha },
-    ].filter(item => item.time);
-
-    return entries.map(entry => ({
-        ...entry,
-        target: parsePrayerTime(entry.time, baseDate),
-    }));
-}
-
-function parsePrayerTime(timeString, baseDate = new Date()) {
-    const [hourPart, minutePart] = String(timeString).split(':');
-    const hours = Number(hourPart);
-    const minutes = Number(String(minutePart).split(' ')[0]);
-    const target = new Date(baseDate);
-    target.setSeconds(0, 0);
-    target.setHours(hours, minutes, 0, 0);
-    if (target < baseDate) {
-        target.setDate(target.getDate() + 1);
+// Render Global Reflections List view
+function renderGlobalReflections() {
+    const grid = document.getElementById('reflectionsListGrid');
+    if (!grid) return;
+    
+    if (STATE.reflections.length === 0) {
+        grid.innerHTML = '<p class="text-muted text-center">কোনো সংরক্ষিত অনুধাবন পাওয়া যায়নি।</p>';
+        return;
     }
-    return target;
+    
+    const listHtml = STATE.reflections.map(r => `
+        <div class="reflection-item-row" style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:4px; padding:12px; margin-bottom:8px;">
+            <div class="reflection-meta-label">সূরা ${r.surah} : আয়াত ${r.ayah}</div>
+            <p class="reflection-item-text" style="margin-bottom:8px;">${r.text}</p>
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <small class="text-muted">${new Date(r.created_at || new Date()).toLocaleDateString('bn-BD')}</small>
+                <div style="display:flex; gap:6px;">
+                    <button class="btn btn-secondary btn-sm" onclick="openQuranWorkspaceToAyah(${r.surah}, ${r.ayah})">কোরআনে দেখুন</button>
+                    <button class="btn btn-danger btn-sm" onclick="deleteGlobalReflection(${r.surah}, ${r.ayah})">মুছুন</button>
+                </div>
+            </div>
+        </div>
+    `).join('');
+    
+    grid.innerHTML = listHtml;
 }
 
-function formatTimeRemaining(ms) {
-    const totalSeconds = Math.max(0, Math.floor(ms / 1000));
-    const hours = String(Math.floor(totalSeconds / 3600)).padStart(2, '0');
-    const minutes = String(Math.floor((totalSeconds % 3600) / 60)).padStart(2, '0');
-    const seconds = String(totalSeconds % 60).padStart(2, '0');
-    return `${hours}:${minutes}:${seconds}`;
+async function deleteGlobalReflection(surah, ayah) {
+    await deleteReflection(surah, ayah);
+    renderGlobalReflections();
 }
 
-function formatPrayerDisplayTime(timeString) {
-    const timeParts = String(timeString).trim().split(' ');
-    const [hoursPart, minutesPart] = timeParts[0].split(':');
-    let hours = Number(hoursPart);
-    const minutes = String(Number(minutesPart)).padStart(2, '0');
-    const meridiem = hours >= 12 ? 'PM' : 'AM';
-    hours = hours % 12;
-    if (hours === 0) hours = 12;
-    return `${String(hours).padStart(2, '0')}:${minutes} ${meridiem}`;
-}
-
-function openPrayerTimes() {
-    navigateToSection('prayer');
-}
-
-// ========================================
-// REALTIME CLOCK
-// ========================================
-
-function updateRealtimeClock() {
-    const now = getBangladeshNow();
-    const hours = String(now.getHours()).padStart(2, '0');
-    const minutes = String(now.getMinutes()).padStart(2, '0');
-    const seconds = String(now.getSeconds()).padStart(2, '0');
-    const clockDisplay = document.getElementById('realtimeClock');
-    if (clockDisplay) {
-        clockDisplay.textContent = `${hours}:${minutes}:${seconds}`;
+function openQuranWorkspaceToAyah(surah, ayah) {
+    navigateToSection('quran-workspace');
+    const selector = document.getElementById('surahSelector');
+    if (selector) {
+        selector.value = surah;
+        loadSurahWorkspace(surah).then(() => {
+            // Scroll to that ayah element
+            const el = document.getElementById(`ayahCard-${ayah}`);
+            if (el) {
+                el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                el.classList.add('active');
+                setTimeout(() => el.classList.remove('active'), 2000);
+            }
+        });
     }
 }
 
-// ========================================
-// QIBLA FINDER
-// ========================================
+// ==========================================================================
+// DUA LIBRARY
+// ==========================================================================
 
-function getQiblaDirection() {
+const DUAS_COLLECTION = [
+    { title: "ঘুম থেকে ওঠার দোয়া", category: "morning", content: "الحمد لله الذي أحيانا بعد ما أماتنا وإليه النشور", meaning: "সমস্ত প্রশংসা আল্লাহর জন্য, যিনি আমাদেরকে মারার পর জীবিত করলেন, এবং তাঁর দিকেই পুনরুত্থান।" },
+    { title: "ঘর থেকে বের হওয়ার দোয়া", category: "morning", content: "بسم الله توكلت على الله ولا حول ولا قوة إلا بالله", meaning: "আল্লাহর নামে, আল্লাহর ওপর ভরসা করলাম। আল্লাহর সাহায্য ছাড়া গুনাহ থেকে বাঁচার এবং নেক কাজ করার কোনো শক্তি নেই।" },
+    { title: "সন্ধ্যার ইস্তিগফার", category: "evening", content: "اللهم أنت ربي لا إله إلا أنت خلقتني وأنا عبدك...", meaning: "হে আল্লাহ, তুমি আমার রব, তুমি ছাড়া কোনো উপাস্য নেই। তুমি আমাকে সৃষ্টি করেছ..." },
+    { title: "সালাতের পর তাসবীহ", category: "prayer", content: "أستغفر الله، أستغفر الله، أستغفر الله...", meaning: "আমি আল্লাহর নিকট ক্ষমা প্রার্থনা করছি (তিনবার)..." },
+    { title: "ইফতারের দোয়া", category: "ramadan", content: "ذهب الظمأ وابتلت العروق وثبت الأجر إن شاء الله", meaning: "পিপাসা দূরীভূত হয়েছে, শিরা উপশিরা সিক্ত হয়েছে এবং আল্লাহ চাহেন তো পুরস্কার নির্ধারিত হয়েছে।" },
+    { title: "ভ্রমণ শুরুর দোয়া", category: "travel", content: "سبحان الذي سخر لنا هذا وما كنا له مقرنين...", meaning: "পবিত্র সেই মহান সত্তা, যিনি এগুলোকে আমাদের বশীভূত করে দিয়েছেন, অথচ আমরা একে বশীভূত করতে পারতাম না।" }
+];
+
+function setupDuaLibrary() {
+    renderDuas(DUAS_COLLECTION);
+}
+
+function renderDuas(collection) {
+    const grid = document.getElementById('duaGrid');
+    if (!grid) return;
+    
+    grid.innerHTML = collection.map(d => `
+        <div class="dua-card">
+            <span class="dua-tag">${d.category}</span>
+            <h3 class="dua-title">${d.title}</h3>
+            <div class="dua-content">
+                <p class="dua-arabic" dir="rtl">${d.content}</p>
+                <p class="text-muted" style="margin-top:8px;">অর্থ: ${d.meaning}</p>
+            </div>
+        </div>
+    `).join('');
+}
+
+function setupDuaFilters() {
+    // Search
+    const search = document.getElementById('duaSearchInput');
+    const categories = document.getElementById('duaCategories');
+    
+    if (search) {
+        search.oninput = (e) => {
+            const query = e.target.value.toLowerCase().trim();
+            const filtered = DUAS_COLLECTION.filter(d => d.title.toLowerCase().includes(query) || d.meaning.toLowerCase().includes(query));
+            renderDuas(filtered);
+        };
+    }
+    
+    if (categories) {
+        const chips = categories.querySelectorAll('.category-chip');
+        chips.forEach(chip => {
+            chip.onclick = () => {
+                chips.forEach(c => c.classList.remove('active'));
+                chip.classList.add('active');
+                
+                const cat = chip.getAttribute('data-category');
+                if (cat === 'all') {
+                    renderDuas(DUAS_COLLECTION);
+                } else {
+                    const filtered = DUAS_COLLECTION.filter(d => d.category === cat);
+                    renderDuas(filtered);
+                }
+            };
+        });
+    }
+}
+
+// ==========================================================================
+// TASBIH COUNTER WORKSPACE
+// ==========================================================================
+
+function setupTasbihCounter() {
+    const tapBtn = document.getElementById('tasbihTapBtn');
+    const counterVal = document.getElementById('tasbihCounterVal');
+    const resetBtn = document.getElementById('tasbihResetBtn');
+    const saveBtn = document.getElementById('tasbihSaveBtn');
+    
+    if (tapBtn && counterVal) {
+        tapBtn.onclick = () => {
+            if (STATE.token) {
+                // Cache locally, sync on save
+                STATE.tasbihCount++;
+                counterVal.textContent = STATE.tasbihCount;
+            } else {
+                STATE.tasbihCount++;
+                counterVal.textContent = STATE.tasbihCount;
+                localStorage.setItem('tasbih_count_guest', STATE.tasbihCount);
+            }
+        };
+    }
+    
+    if (resetBtn && counterVal) {
+        resetBtn.onclick = () => {
+            if (confirm('আপনি কি কাউন্টার রিসেট করতে চান?')) {
+                STATE.tasbihCount = 0;
+                counterVal.textContent = 0;
+                if (!STATE.token) localStorage.setItem('tasbih_count_guest', 0);
+            }
+        };
+    }
+    
+    if (saveBtn) {
+        saveBtn.onclick = async () => {
+            if (STATE.tasbihCount === 0) {
+                showNotification('সংরক্ষণ করার মতো কোনো জিকির সংখ্যা নেই।', 'warning');
+                return;
+            }
+            
+            const select = document.getElementById('dhikrSelect');
+            const dhikr = select ? select.value : 'General Dhikr';
+            const todayStr = formatLocalDateKey(getBangladeshNow());
+            
+            if (STATE.token) {
+                try {
+                    await apiCall('/api/tasbih', 'POST', { date: todayStr, dhikr, count: STATE.tasbihCount });
+                    STATE.tasbihCount = 0;
+                    if (counterVal) counterVal.textContent = 0;
+                    
+                    // Reload logs
+                    STATE.tasbihLogs = await apiCall('/api/tasbih');
+                    renderTasbihHistory();
+                    updateDashboardStats();
+                    showNotification('জিকির সেশন সফলভাবে ডাটাবেজে সংরক্ষণ করা হয়েছে।', 'success');
+                } catch (e) {
+                    showNotification('জিকির সেভ করতে সমস্যা হয়েছে।', 'danger');
+                }
+            } else {
+                STATE.tasbihLogs.push({ date: todayStr, dhikr, count: STATE.tasbihCount });
+                localStorage.setItem('tasbih_logs_guest', JSON.stringify(STATE.tasbihLogs));
+                STATE.tasbihCount = 0;
+                if (counterVal) counterVal.textContent = 0;
+                localStorage.setItem('tasbih_count_guest', 0);
+                
+                renderTasbihHistory();
+                updateDashboardStats();
+                showNotification('জিকির অফলাইনে সেভ করা হয়েছে। ডাটাবেজে সিঙ্ক করার জন্য লগইন করুন।', 'warning');
+            }
+        };
+    }
+}
+
+function renderTasbihHistory() {
+    const tbody = document.getElementById('tasbihHistoryBody');
+    if (!tbody) return;
+    
+    if (STATE.tasbihLogs.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted">কোনো রেকর্ড নেই</td></tr>';
+        return;
+    }
+    
+    const rows = STATE.tasbihLogs.map(l => `
+        <tr>
+            <td>${new Date(l.date).toLocaleDateString('bn-BD')}</td>
+            <td>${l.dhikr}</td>
+            <td>${toBengaliDigits(l.count)} বার</td>
+        </tr>
+    `).join('');
+    tbody.innerHTML = rows;
+}
+
+// ==========================================================================
+// ZAKAT LEDGER WORKSPACE
+// ==========================================================================
+
+const NISAB_GOLD_G = 87.48;
+const NISAB_SILVER_G = 612.36;
+const PRICE_GOLD_BDT = 11000;  // Modern estimates
+const PRICE_SILVER_BDT = 150;
+
+function setupZakatLedger() {
+    const calcBtn = document.getElementById('calculateZakatBtn');
+    if (calcBtn) {
+        calcBtn.onclick = async () => {
+            const gold = parseFloat(document.getElementById('goldWeightInput').value) || 0;
+            const silver = parseFloat(document.getElementById('silverWeightInput').value) || 0;
+            const cash = parseFloat(document.getElementById('cashValInput').value) || 0;
+            const business = parseFloat(document.getElementById('businessValInput').value) || 0;
+            const note = document.getElementById('zakatNoteInput').value.trim();
+            
+            const totalValue = cash + business + (gold * PRICE_GOLD_BDT) + (silver * PRICE_SILVER_BDT);
+            const goldNisabValue = NISAB_GOLD_G * PRICE_GOLD_BDT;
+            const silverNisabValue = NISAB_SILVER_G * PRICE_SILVER_BDT;
+            const activeNisab = Math.min(goldNisabValue, silverNisabValue);
+            
+            const eligible = totalValue >= activeNisab;
+            const zakatOwed = eligible ? totalValue * 0.025 : 0;
+            
+            const alertBox = document.getElementById('zakatResultAlert');
+            if (alertBox) {
+                if (eligible) {
+                    alertBox.className = 'zakat-summary-alert eligible';
+                    alertBox.innerHTML = `
+                        <h3>আপনার যাকাত হিসাব</h3>
+                        <p>আপনার মোট যাকাতযোগ্য সম্পদ নিসাব সীমা (৳${activeNisab.toLocaleString('bn-BD')}) অতিক্রম করেছে।</p>
+                        <div class="zakat-highlight-amount">৳${zakatOwed.toLocaleString('bn-BD')}</div>
+                        <p class="text-muted">আপনার প্রদেয় যাকাত (২.৫% হারে)</p>
+                    `;
+                } else {
+                    alertBox.className = 'zakat-summary-alert';
+                    alertBox.innerHTML = `
+                        <h3>নিসাবে পৌঁছায়নি</h3>
+                        <p>আপনার মোট সম্পদ (৳${totalValue.toLocaleString('bn-BD')}) নিসাব সীমার নিচে রয়েছে।</p>
+                        <p class="text-muted">আপনার কোনো প্রদেয় যাকাত নেই।</p>
+                    `;
+                }
+            }
+            
+            // Save calculation to DB or cache
+            const todayStr = formatLocalDateKey(getBangladeshNow());
+            const record = {
+                date: todayStr,
+                cash,
+                gold,
+                silver,
+                business,
+                total_value: totalValue,
+                zakat_owed: zakatOwed,
+                note
+            };
+            
+            if (STATE.token) {
+                try {
+                    await apiCall('/api/zakat', 'POST', record);
+                    STATE.zakatLogs = await apiCall('/api/zakat');
+                } catch (e) {
+                    showNotification('যাকাত লগ ডাটাবেজে সংরক্ষণ করা যায়নি।', 'danger');
+                }
+            } else {
+                record.id = Date.now();
+                STATE.zakatLogs.unshift(record);
+                localStorage.setItem('zakat_logs_guest', JSON.stringify(STATE.zakatLogs));
+                showNotification('যাকাত লগ অফলাইনে সেভ হয়েছে।', 'warning');
+            }
+            
+            renderZakatHistory();
+            document.getElementById('zakatNoteInput').value = '';
+        };
+    }
+}
+
+function renderZakatHistory() {
+    const tbody = document.getElementById('zakatHistoryBody');
+    if (!tbody) return;
+    
+    if (STATE.zakatLogs.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">কোনো রেকর্ড নেই</td></tr>';
+        return;
+    }
+    
+    const rows = STATE.zakatLogs.map(l => `
+        <tr>
+            <td>${new Date(l.date).toLocaleDateString('bn-BD')}</td>
+            <td>৳${l.total_value.toLocaleString('bn-BD')}</td>
+            <td><strong>৳${l.zakat_owed.toLocaleString('bn-BD')}</strong></td>
+            <td>${l.note || '-'}</td>
+            <td>
+                <button class="btn btn-danger btn-sm" onclick="deleteZakatLog(${l.id})">মুছুন</button>
+            </td>
+        </tr>
+    `).join('');
+    tbody.innerHTML = rows;
+}
+
+async function deleteZakatLog(id) {
+    if (!confirm('আপনি কি যাকাত রেকর্ডটি মুছে ফেলতে চান?')) return;
+    
+    if (STATE.token) {
+        try {
+            await apiCall(`/api/zakat/${id}`, 'DELETE');
+            STATE.zakatLogs = STATE.zakatLogs.filter(l => l.id !== id);
+        } catch (e) {
+            showNotification('মুছে ফেলা সম্ভব হয়নি।', 'danger');
+            return;
+        }
+    } else {
+        STATE.zakatLogs = STATE.zakatLogs.filter(l => l.id !== id);
+        localStorage.setItem('zakat_logs_guest', JSON.stringify(STATE.zakatLogs));
+    }
+    
+    showNotification('যাকাত হিসাব রেকর্ড মুছে ফেলা হয়েছে।');
+    renderZakatHistory();
+}
+
+// ==========================================================================
+// SETTINGS preference management
+// ==========================================================================
+
+const saveSettingsBtn = document.getElementById('saveSettingsBtn');
+if (saveSettingsBtn) {
+    saveSettingsBtn.onclick = async () => {
+        const city = document.getElementById('settingsDefaultCity').value;
+        const trans = document.getElementById('settingsTranslation').value;
+        
+        STATE.settings.default_city = city;
+        STATE.settings.translation_pref = trans;
+        
+        // Sync City with top selection
+        const globalCity = document.getElementById('globalCitySelect');
+        if (globalCity) globalCity.value = city;
+        
+        if (STATE.token) {
+            try {
+                await apiCall('/api/settings', 'POST', { default_city: city, translation_pref: trans });
+                showNotification('সেটিংস সফলভাবে সিঙ্ক ও সংরক্ষিত হয়েছে।', 'success');
+            } catch (e) {
+                showNotification('সেটিংস সিঙ্ক ব্যর্থ হয়েছে।', 'danger');
+            }
+        } else {
+            showNotification('সেটিংস ব্রাউজারে সংরক্ষিত হয়েছে।', 'warning');
+        }
+        
+        await updateDashboardData();
+        if (STATE.currentSurah) {
+            loadSurahWorkspace(STATE.currentSurah.number);
+        }
+    };
+}
+
+// ==========================================================================
+// QIBLA COMPASS ENGINE (GEOLOCATION API)
+// ==========================================================================
+
+function setupQibla() {
+    // Initial fetch
+    triggerQiblaFetch();
+}
+
+function triggerQiblaFetch() {
+    const textEl = document.getElementById('settingsQiblaText');
+    if (!textEl) return;
+    
+    textEl.textContent = 'অবস্থান সন্ধান করছে...';
+    
     if (navigator.geolocation) {
         navigator.geolocation.getCurrentPosition(
-            (position) => {
-                const { latitude, longitude } = position.coords;
-                const qiblaDirection = calculateQibla(latitude, longitude);
-                updateQiblaCompass(qiblaDirection);
-                document.getElementById('qiblaDirection').textContent = 
-                    `কিবলার দিক: ${qiblaDirection.toFixed(1)}° (${getDirectionName(qiblaDirection)})`;
+            (pos) => {
+                const { latitude, longitude } = pos.coords;
+                const angle = calculateQibla(latitude, longitude);
+                
+                const needle = document.getElementById('settingsQiblaNeedle');
+                if (needle) needle.style.transform = `rotate(${angle}deg)`;
+                textEl.textContent = `কিবলা কোণ: ${toBengaliDigits(angle.toFixed(1))}° (${getDirectionNameBn(angle)})`;
             },
             () => {
-                document.getElementById('qiblaDirection').textContent = 
-                    'অবস্থান অ্যাক্সেস পাওয়া যায়নি। ঢাকার জন্য সেট করা হয়েছে।';
-                const dhakaQibla = 291; // Approximate
-                updateQiblaCompass(dhakaQibla);
+                // Fallback Dhaka
+                const dhakaAngle = 291.5;
+                const needle = document.getElementById('settingsQiblaNeedle');
+                if (needle) needle.style.transform = `rotate(${dhakaAngle}deg)`;
+                textEl.textContent = `অবস্থান পাওয়া যায়নি। ঢাকা (ডিফল্ট): ${toBengaliDigits(dhakaAngle.toFixed(1))}° (পশ্চিম-উত্তর)`;
             }
         );
     }
 }
 
 function calculateQibla(lat, lng) {
-    // Kaaba coordinates
     const kaabaLat = 21.4225;
     const kaabaLng = 39.8262;
     
-    // Convert degrees to radians
     const lat1 = lat * Math.PI / 180;
     const lng1 = lng * Math.PI / 180;
     const lat2 = kaabaLat * Math.PI / 180;
     const lng2 = kaabaLng * Math.PI / 180;
     
     const deltaLng = lng2 - lng1;
-    
     const y = Math.sin(deltaLng) * Math.cos(lat2);
-    const x = Math.cos(lat1) * Math.sin(lat2) - 
-              Math.sin(lat1) * Math.cos(lat2) * Math.cos(deltaLng);
+    const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(deltaLng);
     
-    const qibla = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
-    return qibla;
+    return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
 }
 
-function updateQiblaCompass(angle) {
-    const needle = document.getElementById('qiblaNeedle');
-    needle.style.transform = `rotate(${angle}deg)`;
+function getDirectionNameBn(angle) {
+    const directions = ['উত্তর', 'উত্তর-পূর্ব', 'পূর্ব', 'দক্ষিণ-পূর্ব', 'দক্ষিণ', 'দক্ষিণ-পশ্চিম', 'পশ্চিম', 'উত্তর-পশ্চিম'];
+    const idx = Math.round(angle / 45) % 8;
+    return directions[idx];
 }
 
-function getDirectionName(angle) {
-    const directions = ['উত্তর', 'উত্তর-পূর্ব', 'পূর্ব', 'দক্ষিণ-পূর্ব', 
-                       'দক্ষিণ', 'দক্ষিণ-পশ্চিম', 'পশ্চিম', 'উত্তর-পশ্চিম'];
-    const index = Math.round(angle / 45) % 8;
-    return directions[index];
+// ==========================================================================
+// REFRESH VERSES & HADITHS DYNAMIC SELECTION
+// ==========================================================================
+
+const CORE_VERSES = [
+    { arabic: "الحمد لله رب العالمين", translation: "সমস্ত প্রশংসা আল্লাহর জন্য, যিনি জগৎসমূহের প্রতিপালক।" },
+    { arabic: "اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ", translation: "আল্লাহ - তিনি ছাড়া কোনো সত্য উপাস্য নেই, তিনি চিরঞ্জীব, সর্বসত্তার ধারক।" },
+    { arabic: "قُلْ هُوَ اللَّهُ أَحَدٌ", translation: "বলুন, তিনি আল্লাহ, একক-অদ্বিতীয়।" }
+];
+
+const CORE_HADITHS = [
+    { text: "সবচেয়ে ভালো আমল হল আল্লাহর জন্য ভালোবাসা এবং তাঁর জন্য বিদ্বেষ করা।", ref: "বুখারী" },
+    { text: "নিশ্চয়ই কাজের প্রতিদান নিয়তের ওপর নির্ভরশীল।", ref: "বুখারী ও মুসলিম" },
+    { text: "জ্ঞান অর্জন করা প্রতিটি মুসলিম নর-নারীর জন্য ফরজ কর্তব্য।", ref: "ইবনে মাজাহ" }
+];
+
+function refreshVerse() {
+    const v = CORE_VERSES[Math.floor(Math.random() * CORE_VERSES.length)];
+    const arEl = document.querySelector('#dashVerseBody .arabic-quote');
+    const bnEl = document.querySelector('#dashVerseBody .bengali-quote');
+    if (arEl) arEl.textContent = v.arabic;
+    if (bnEl) bnEl.textContent = v.translation;
 }
 
-// ========================================
-// ZAKAT CALCULATOR
-// ========================================
-
-function calculateZakat() {
-    const cash = parseFloat(document.getElementById('cashInput').value) || 0;
-    const gold = parseFloat(document.getElementById('goldInput').value) || 0;
-    const silver = parseFloat(document.getElementById('silverInput').value) || 0;
-    const business = parseFloat(document.getElementById('businessInput').value) || 0;
-    
-    // Nisab values (2024 estimates)
-    const goldNisab = 87.48; // grams
-    const silverNisab = 612.36; // grams
-    const goldPrice = 6000; // BDT per gram (approximate)
-    const silverPrice = 100; // BDT per gram (approximate)
-    
-    const totalValue = cash + (gold * goldPrice) + (silver * silverPrice) + business;
-    const nisabValue = Math.min(goldNisab * goldPrice, silverNisab * silverPrice);
-    
-    if (totalValue >= nisabValue) {
-        const zakat = totalValue * 0.025; // 2.5%
-        const result = document.getElementById('zakatResult');
-        result.classList.add('active');
-        result.innerHTML = `
-            <strong>আপনার জাকাত:</strong><br>
-            ৳${zakat.toFixed(2)}<br>
-            <small>(মোট সম্পদ: ৳${totalValue.toFixed(2)})</small>
-        `;
-    } else {
-        const result = document.getElementById('zakatResult');
-        result.classList.add('active');
-        result.innerHTML = `
-            <strong>দুঃখের বিষয়:</strong><br>
-            আপনি এখনও নিসাব পরিমাণ সম্পদের মালিক নন।<br>
-            <small>নিসাব মূল্য: ৳${nisabValue.toFixed(2)}</small>
-        `;
-    }
+function refreshHadith() {
+    const h = CORE_HADITHS[Math.floor(Math.random() * CORE_HADITHS.length)];
+    const txtEl = document.querySelector('#dashHadithBody .bengali-quote');
+    const refEl = document.getElementById('dashHadithRef');
+    if (txtEl) txtEl.textContent = `"${h.text}"`;
+    if (refEl) refEl.textContent = `— ${h.ref}`;
 }
 
-// ========================================
-// TASBIH COUNTER
-// ========================================
+// ==========================================================================
+// GENERAL UTILITY FUNCTIONS
+// ==========================================================================
 
-function incrementTasbih() {
-    app.tasbihCount++;
-    updateTasbihCounter();
-    saveTasbihCount();
-    
-    // Add visual feedback
-    const btn = document.getElementById('tasbihBtn');
-    btn.style.transform = 'scale(0.95)';
-    setTimeout(() => { btn.style.transform = 'scale(1)'; }, 100);
+function formatLocalDateKey(dateObj) {
+    // Returns YYYY-MM-DD in local time
+    const year = dateObj.getFullYear();
+    const month = String(dateObj.getMonth() + 1).padStart(2, '0');
+    const day = String(dateObj.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
 }
 
-function resetTasbih() {
-    if (confirm('আপনি কি সত্যিই তাসবীহ গণনা রিসেট করতে চান?')) {
-        app.tasbihCount = 0;
-        updateTasbihCounter();
-        saveTasbihCount();
-    }
+function toBengaliDigits(num) {
+    return String(num).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]);
 }
 
-function updateTasbihCounter() {
-    document.getElementById('tasbihCount').textContent = app.tasbihCount;
+function formatMeridiemTime(time24) {
+    if (!time24) return '--:--';
+    const [hStr, mStr] = time24.split(':');
+    let h = parseInt(hStr);
+    const m = mStr.padStart(2, '0');
+    const period = h >= 12 ? 'অপরাহ্ন' : 'পূর্বাহ্ন';
+    h = h % 12 || 12;
+    return `${toBengaliDigits(h)}:${toBengaliDigits(m)} ${period}`;
 }
 
-function saveTasbihCount() {
-    localStorage.setItem('tasbihCount', app.tasbihCount);
-}
-
-// ========================================
-// ISLAMIC DATE
-// ========================================
-
-function updateIslamicDate() {
-    const gregorian = new Date();
-    const hijri = gregorianToHijri(gregorian);
+function showNotification(message, type = 'success') {
+    const toast = document.getElementById('toastNotification');
+    if (!toast) return;
     
-    const hijriMonths = ['মুহাররম', 'সফর', 'রবিউল আউয়াল', 'রবিউল সানি', 
-                        'জুমাদা আউয়াল', 'জুমাদা সানি', 'রজব', 'শা\'বান',
-                        'রমজান', 'শাওয়াল', 'জুল কাইদাহ', 'জুল হিজ্জাহ'];
+    toast.textContent = message;
     
-    const hijriDate = `${hijri.day} ${hijriMonths[hijri.month - 1]} ${hijri.year} হি.`;
-    const gregorianDate = gregorian.toLocaleDateString('bn-BD');
-    
-    document.getElementById('hijriDate').textContent = hijriDate;
-    document.getElementById('hijriDisplay').textContent = hijriDate;
-    document.getElementById('gregorianDisplay').textContent = gregorianDate;
-}
-
-function updateHijriDate() {
-    updateIslamicDate();
-}
-
-function gregorianToHijri(gregorian) {
-    const g_d = gregorian.getDate();
-    const g_m = gregorian.getMonth() + 1;
-    const g_y = gregorian.getFullYear();
-    
-    // Calculate Julian Day Number
-    const a = Math.floor((14 - g_m) / 12);
-    const y = g_y + 4800 - a;
-    const m = g_m + 12 * a - 3;
-    
-    const jdn = g_d + Math.floor((153 * m + 2) / 5) + 365 * y + 
-                Math.floor(y / 4) - Math.floor(y / 100) + Math.floor(y / 400) - 32045;
-    
-    // Convert JDN to Hijri
-    const n = jdn - 1948440 + 0.5;
-    const q = Math.floor(n / 10631.5);
-    const r = n % 10631.5;
-    
-    const a2 = Math.floor(r / 354.36667);
-    const w = Math.floor((30 * r + 15.5918) / 10631.5918);
-    
-    const h_y = 30 * q + a2 + 1;
-    const h_m = Math.floor((11 * w + 3) / 11) + 1;
-    const h_d = Math.floor(r - 29.5001 * (h_m - 1)) + 1;
-    
-    return {
-        day: Math.max(1, Math.min(30, h_d)),
-        month: Math.max(1, Math.min(12, h_m)),
-        year: h_y
+    // Color coding border based on type
+    const colors = {
+        success: 'var(--success)',
+        warning: 'var(--warning)',
+        danger: 'var(--danger)',
+        info: 'var(--primary)'
     };
-}
-
-// ========================================
-// QURAN SECTION
-// ========================================
-
-function searchQuran(e) {
-    const query = (e.target.value || '').trim().toLowerCase();
-    const select = document.getElementById('surahSelect');
-    if (!select) return;
-
-    if (!app.surahCatalog || app.surahCatalog.length === 0) {
-        return;
-    }
-
-    if (!query) {
-        renderSurahOptions(app.surahCatalog);
-        return;
-    }
-
-    const filtered = app.surahCatalog.filter(ch => {
-        const numberText = String(ch.number || '');
-        const banglaName = String(ch.banglaName || '').toLowerCase();
-        const englishName = String(ch.englishName || '').toLowerCase();
-        const englishMeaning = String(ch.englishMeaning || '').toLowerCase();
-        const arabicName = String(ch.arabicName || '').toLowerCase();
-
-        return numberText.includes(query) ||
-            banglaName.includes(query) ||
-            englishName.includes(query) ||
-            englishMeaning.includes(query) ||
-            arabicName.includes(query);
-    });
-
-    renderSurahOptions(filtered);
-}
-
-function renderSurahOptions(chapters) {
-    const select = document.getElementById('surahSelect');
-    if (!select) return;
-
-    select.innerHTML = '<option value="">সূরা নির্বাচন করুন</option>';
-
-    if (!chapters || chapters.length === 0) {
-        const empty = document.createElement('option');
-        empty.value = '';
-        empty.textContent = 'কোনো সূরা পাওয়া যায়নি';
-        empty.disabled = true;
-        select.appendChild(empty);
-        return;
-    }
-
-    chapters.forEach(ch => {
-        const opt = document.createElement('option');
-        opt.value = ch.number;
-        opt.textContent = `${ch.number}. ${ch.banglaName} — ${ch.englishMeaning}`;
-        select.appendChild(opt);
-    });
-}
-
-function addBookmark(surah, ayah, text) {
-    const bookmark = { surah, ayah, text, date: new Date().toISOString() };
-    if (!app.bookmarks.some(b => b.surah === surah && b.ayah === ayah)) {
-        app.bookmarks.push(bookmark);
-        localStorage.setItem('bookmarks', JSON.stringify(app.bookmarks));
-        loadBookmarks();
-        showNotification('বুকমার্ক যোগ করা হয়েছে!');
-    }
-}
-
-function loadBookmarks() {
-    const container = document.getElementById('bookmarksList');
-    if (app.bookmarks.length === 0) {
-        container.innerHTML = '<p class="empty-state">কোনো বুকমার্ক নেই। একটি আয়াত বুকমার্ক করুন</p>';
-        return;
-    }
+    toast.style.borderLeftColor = colors[type] || colors.success;
     
-    container.innerHTML = app.bookmarks.map(b => `
-        <div class="bookmark-item">
-            <p><strong>${b.surah}:${b.ayah}</strong></p>
-            <p>${b.text}</p>
-            <small>${new Date(b.date).toLocaleDateString('bn-BD')}</small>
-        </div>
-    `).join('');
-}
-
-// ========================================
-// QURAN API INTEGRATION
-// Fetch full surah list and surah verses (Arabic + Bangla translation)
-// Uses https://api.alquran.cloud
-// ========================================
-
-async function loadSurahList() {
-    try {
-        const res = await fetch('https://api.alquran.cloud/v1/surah');
-        const json = await res.json();
-        const chapters = json.data || [];
-        app.surahCatalog = chapters.map(ch => ({
-            number: ch.number,
-            banglaName: surahBanglaNames[ch.number - 1] || ch.name || '',
-            englishName: ch.englishName || '',
-            englishMeaning: ch.englishNameTranslation || ch.englishName || '',
-            arabicName: ch.name || '',
-        }));
-        renderSurahOptions(app.surahCatalog);
-        initTafsirSection();
-    } catch (err) {
-        console.error('Failed to load surah list:', err);
-        showNotification('সূরা তালিকা লোড করা যায়নি — অনলাইন সংযোগ চেক করুন।');
-    }
-}
-
-async function loadSurah(surahNumber) {
-    const viewer = document.getElementById('quranViewer');
-    if (viewer) viewer.innerHTML = '<p class="empty-state">লোড হচ্ছে...</p>';
-    try {
-        const [arabRes, bnRes] = await Promise.all([
-            fetch(`https://api.alquran.cloud/v1/surah/${surahNumber}/quran-uthmani`),
-            fetch(`https://api.alquran.cloud/v1/surah/${surahNumber}/bn.bengali`)
-        ]);
-        const [arabJson, bnJson] = await Promise.all([arabRes.json(), bnRes.json()]);
-        const arabAyahs = (arabJson && arabJson.data && arabJson.data.ayahs) ? arabJson.data.ayahs : [];
-        const bnAyahs = (bnJson && bnJson.data && bnJson.data.ayahs) ? bnJson.data.ayahs : [];
-        const ayahs = arabAyahs.map((a, i) => ({
-            numberInSurah: a.numberInSurah || a.number,
-            number: a.number,
-            arabic: a.text || '',
-            translation: (bnAyahs[i] && bnAyahs[i].text) ? bnAyahs[i].text : '',
-        }));
-
-        const title = `${arabJson.data.englishName || ''} — ${arabJson.data.name || ''}`;
-        app.currentSurah = { number: surahNumber, title, ayahs };
-        renderSurah(title, ayahs);
-    } catch (err) {
-        console.error('Failed to load surah:', err);
-        if (viewer) viewer.innerHTML = '<p class="empty-state">সূরা লোড করা যায়নি। পরে আবার চেষ্টা করুন।</p>';
-        showNotification('সূরা লোড করা যায়নি — অনলাইন সংযোগ চেক করুন।');
-    }
-}
-
-function renderSurah(title, ayahs, isSearchResults = false) {
-    const container = document.getElementById('quranViewer');
-    if (!container) return;
-    const header = `<div class="ayah-card"><h3 style="color:var(--primary-green);">${title}</h3></div>`;
-    if (!ayahs || ayahs.length === 0) {
-        container.innerHTML = header + '<p class="empty-state">কোনো আয়াত পাওয়া যায়নি।</p>';
-        return;
-    }
-
-    container.innerHTML = header + ayahs.map(a => `
-        <div class="ayah-card">
-            <div class="ayah-number">${app.currentSurah.number}:${a.numberInSurah}</div>
-            <p class="arabic-text">${a.arabic}</p>
-            <p class="bangla-translation">${a.translation || ''}</p>
-            <div class="ayah-actions">
-                <button class="icon-btn bookmark-btn" title="বুকমার্ক" onclick="addBookmark(${app.currentSurah.number}, ${a.numberInSurah}, '${(a.translation||a.arabic).replace(/'/g, "\\'")}')">🔖</button>
-                <button class="icon-btn audio-btn" title="শুনুন">🔊</button>
-            </div>
-        </div>
-    `).join('');
-}
-
-function escapeHtml(text) {
-    return (text || '').replace(/`/g, '\\`').replace(/\$/g, '\\$');
-}
-
-// ========================================
-// DUA SECTION
-// ========================================
-
-function loadDuas() {
-    const container = document.getElementById('duasContainer');
-    container.innerHTML = duas.map((dua, index) => `
-        <div class="dua-card" data-category="${dua.category}">
-            <div class="dua-title">${dua.title}</div>
-            <div class="dua-category">${dua.category}</div>
-            <div class="dua-content">
-                <p><strong>আরবি:</strong> ${dua.content}</p>
-                <p><strong>অর্থ:</strong> ${dua.bengaliMeaning}</p>
-            </div>
-        </div>
-    `).join('');
-    
-    // Add click handlers
-    document.querySelectorAll('.dua-card').forEach(card => {
-        card.addEventListener('click', function() {
-            this.classList.toggle('active');
-        });
-    });
-}
-
-function filterDuas() {
-    const searchTerm = document.getElementById('duaSearch').value.toLowerCase();
-    const category = document.getElementById('duaCategory').value;
-    
-    document.querySelectorAll('.dua-card').forEach(card => {
-        const categoryMatch = category === 'all' || card.dataset.category === category;
-        const titleMatch = card.querySelector('.dua-title').textContent.toLowerCase().includes(searchTerm);
-        
-        card.style.display = categoryMatch && titleMatch ? 'block' : 'none';
-    });
-}
-
-// ========================================
-// PREMIUM SECTION
-// ========================================
-
-function subscribePremium(plan) {
-    if (!app.user.isLoggedIn) {
-        openModal('authModal');
-        return;
-    }
-    
-    const message = `
-        আপনি ${
-            plan === 'daily' ? '৳2 দৈনিক' :
-            plan === 'monthly' ? '৳50 মাসিক' :
-            '৳500 বার্ষিক'
-        } প্ল্যানের জন্য সাবস্ক্রাইব করতে চলেছেন।
-        
-        এটি একটি সিমুলেশন। বাস্তব পরিবেশে bKash/Nagad এর সাথে সংযোগ করা হবে।
-    `;
-    
-    alert(message);
-    
-    // Simulate successful subscription
-    app.user.isPremium = true;
-    const daysToAdd = plan === 'daily' ? 1 : plan === 'monthly' ? 30 : 365;
-    const expiry = new Date();
-    expiry.setDate(expiry.getDate() + daysToAdd);
-    app.user.premiumExpiry = expiry.toISOString();
-    
-    localStorage.setItem('user', JSON.stringify(app.user));
-    
-    showNotification('প্রিমিয়াম সদস্যপদ সফল হয়েছে!');
-}
-
-function openPremium() {
-    navigateToSection('premium');
-}
-
-// ========================================
-// AUTHENTICATION
-// ========================================
-
-function setupAuthListeners() {
-    const loginForm = document.getElementById('loginForm');
-    const registerForm = document.getElementById('registerForm');
-    
-    loginForm.addEventListener('submit', handleLogin);
-    registerForm.addEventListener('submit', handleRegister);
-}
-
-function handleLogin(e) {
-    e.preventDefault();
-    const email = e.target.querySelector('input[type="email"]').value;
-    const password = e.target.querySelector('input[type="password"]').value;
-    
-    // Simulate login
-    app.user.isLoggedIn = true;
-    app.user.email = email;
-    app.user.name = email.split('@')[0];
-    
-    localStorage.setItem('user', JSON.stringify(app.user));
-    
-    updateAuthUI();
-    closeModal('authModal');
-    showNotification(`স্বাগতম, ${app.user.name}!`);
-}
-
-function handleRegister(e) {
-    e.preventDefault();
-    const name = e.target.querySelector('input[type="text"]').value;
-    const email = e.target.querySelectorAll('input[type="email"]')[0].value;
-    const password = e.target.querySelectorAll('input[type="password"]')[0].value;
-    const confirmPassword = e.target.querySelectorAll('input[type="password"]')[1].value;
-    
-    if (password !== confirmPassword) {
-        alert('পাসওয়ার্ড মেলে না!');
-        return;
-    }
-    
-    // Simulate registration and login
-    app.user.isLoggedIn = true;
-    app.user.name = name;
-    app.user.email = email;
-    
-    localStorage.setItem('user', JSON.stringify(app.user));
-    
-    updateAuthUI();
-    closeModal('authModal');
-    showNotification(`স্বাগতম, ${name}! আপনার অ্যাকাউন্ট তৈরি হয়েছে।`);
-}
-
-function updateAuthUI() {
-    const authBtn = document.getElementById('authBtn');
-    if (app.user.isLoggedIn) {
-        authBtn.textContent = `${app.user.name} (লগআউট)`;
-        authBtn.onclick = logout;
-    } else {
-        authBtn.textContent = 'লগইন';
-        authBtn.onclick = () => openModal('authModal');
-    }
-}
-
-function logout() {
-    if (confirm('আপনি কি সত্যিই লগআউট করতে চান?')) {
-        app.user.isLoggedIn = false;
-        app.user.isPremium = false;
-        localStorage.removeItem('user');
-        updateAuthUI();
-        showNotification('আপনি লগআউট হয়েছেন।');
-    }
-}
-
-// ========================================
-// MODALS
-// ========================================
-
-function openModal(modalId) {
-    const modal = document.getElementById(modalId);
-    modal.classList.add('active');
-}
-
-function closeModal(modalId) {
-    const modal = document.getElementById(modalId);
-    modal.classList.remove('active');
-}
-
-// Close modal when clicking outside
-document.addEventListener('click', (e) => {
-    if (e.target.classList.contains('modal')) {
-        e.target.classList.remove('active');
-    }
-});
-
-function switchTab(tabName) {
-    const forms = document.querySelectorAll('.auth-form');
-    const buttons = document.querySelectorAll('.tab-btn');
-    
-    forms.forEach(f => f.classList.remove('active'));
-    buttons.forEach(b => b.classList.remove('active'));
-    
-    if (tabName === 'login') {
-        document.getElementById('loginForm').classList.add('active');
-        buttons[0].classList.add('active');
-    } else {
-        document.getElementById('registerForm').classList.add('active');
-        buttons[1].classList.add('active');
-    }
-}
-
-// ========================================
-// TAFSIR SECTION
-// ========================================
-
-function initTafsirSection() {
-    if (app.tafsirInitialized) {
-        return;
-    }
-
-    // Populate tafsir surah selector from catalog
-    const tafsirSurahSelect = document.getElementById('tafsirSurahSelect');
-    if (tafsirSurahSelect && app.surahCatalog && app.surahCatalog.length > 0) {
-        tafsirSurahSelect.innerHTML = '<option value="">সূরা নির্বাচন করুন</option>';
-        app.surahCatalog.forEach(ch => {
-            const opt = document.createElement('option');
-            opt.value = ch.number;
-            opt.textContent = `${ch.number}. ${ch.banglaName} — ${ch.englishMeaning}`;
-            tafsirSurahSelect.appendChild(opt);
-        });
-
-        // Add event listener to update ayah selector when surah changes
-        tafsirSurahSelect.addEventListener('change', (e) => {
-            const surahNum = e.target.value;
-            if (surahNum) {
-                loadTafsirAyahs(surahNum);
-            } else {
-                const ayahSelect = document.getElementById('tafsirAyahSelect');
-                ayahSelect.innerHTML = '<option value="">আয়াত নির্বাচন করুন</option>';
-            }
-        });
-
-        app.tafsirInitialized = true;
-    }
-}
-
-function buildHadithbdTafsirUrl(surahNum, ayahNum = '') {
-    const baseUrl = `https://www.hadithbd.com/quran/tafsir/?sura=${surahNum}`;
-    return ayahNum ? `${baseUrl}#ayat-${ayahNum}` : baseUrl;
-}
-
-function toBengaliDigits(value) {
-    return String(value).replace(/\d/g, digit => '০১২৩৪৫৬৭৮৯'[digit]);
-}
-
-function extractHadithbdAyahBlock(pageText, surahNum, ayahNum) {
-    const surahDigits = toBengaliDigits(surahNum);
-    const ayahDigits = toBengaliDigits(ayahNum);
-    const lines = pageText
-        .split('\n')
-        .map(line => line.trim())
-        .filter(Boolean);
-
-    const currentHeaderPattern = new RegExp(`^\s*${surahDigits}\s*[:：]\s*${ayahDigits}\b`, 'u');
-    const nextAyahPattern = new RegExp(`^\s*${surahDigits}\s*[:：]\s*${toBengaliDigits(Number(ayahNum) + 1)}\b`, 'u');
-
-    const headerIndex = lines.findIndex(line => currentHeaderPattern.test(line));
-    if (headerIndex === -1) {
-        return null;
-    }
-
-    let endIndex = lines.length;
-    for (let i = headerIndex + 1; i < lines.length; i++) {
-        if (nextAyahPattern.test(lines[i])) {
-            endIndex = i;
-            break;
-        }
-    }
-
-    const blockLines = lines.slice(headerIndex, endIndex);
-    const blockText = blockLines.join('\n');
-
-    const translations = [];
-    const tafsirParagraphs = [];
-    let currentTafsirSource = '';
-    let sawTafsir = false;
-
-    blockLines.forEach(line => {
-        if (/^তাফসীরে\s+/u.test(line)) {
-            currentTafsirSource = line.replace(/^তাফসীরে\s+/u, '').trim();
-            sawTafsir = true;
-            return;
-        }
-
-        if (!sawTafsir && /^(আল-বায়ান|তাইসিরুল|মুজিবুর রহমান|Sahih International)$/u.test(line)) {
-            translations.push(line);
-            return;
-        }
-
-        if (sawTafsir && currentTafsirSource) {
-            const last = tafsirParagraphs[tafsirParagraphs.length - 1];
-            if (last && last.source === currentTafsirSource && !/^\d+\./u.test(line) && !/^\[.*\]$/u.test(line)) {
-                last.text += ` ${line}`;
-            } else if (!/^(\d+\.|\[.*\])$/u.test(line)) {
-                tafsirParagraphs.push({ source: currentTafsirSource, text: line });
-            }
-        }
-    });
-
-    const arabicLine = blockLines.find(line => /[\u0600-\u06FF]/.test(line)) || '';
-
-    return {
-        header: `${toBengaliDigits(surahNum)} : ${toBengaliDigits(ayahNum)}`,
-        arabicLine,
-        translations,
-        tafsirParagraphs,
-        sourceUrl: buildHadithbdTafsirUrl(surahNum, ayahNum),
-    };
-}
-
-async function loadTafsirAyahs(surahNum) {
-    try {
-        const res = await fetch(`https://api.alquran.cloud/v1/surah/${surahNum}`);
-        const json = await res.json();
-        const surah = json.data;
-        const ayahCount = surah.numberOfAyahs || 0;
-
-        const ayahSelect = document.getElementById('tafsirAyahSelect');
-        ayahSelect.innerHTML = '<option value="">আয়াত নির্বাচন করুন</option>';
-
-        for (let i = 1; i <= ayahCount; i++) {
-            const opt = document.createElement('option');
-            opt.value = i;
-            opt.textContent = `আয়াত ${i}`;
-            ayahSelect.appendChild(opt);
-        }
-    } catch (err) {
-        console.error('Failed to load ayahs:', err);
-        showNotification('আয়াত লোড করা যায়নি।');
-    }
-}
-
-async function loadTafsir() {
-    const surahNum = document.getElementById('tafsirSurahSelect').value;
-    const ayahNum = document.getElementById('tafsirAyahSelect').value;
-    const tafsirContent = document.getElementById('tafsirContent');
-
-    if (!surahNum || !ayahNum) {
-        tafsirContent.innerHTML = '<div class="empty-state">সূরা এবং আয়াত নির্বাচন করুন।</div>';
-        return;
-    }
-
-    tafsirContent.innerHTML = '<div class="empty-state">লোড হচ্ছে...</div>';
-
-    try {
-        const ayahKey = `${surahNum}:${ayahNum}`;
-
-        const [ayahRes, translationRes, tafsirRes] = await Promise.all([
-            fetch(`https://api.alquran.cloud/v1/ayah/${ayahKey}/quran-uthmani`),
-            fetch(`https://api.alquran.cloud/v1/ayah/${ayahKey}/bn.bengali`),
-            fetch(`https://api.alquran.cloud/v1/ayah/${ayahKey}/ar.muyassar`),
-        ]);
-
-        const ayahData = await ayahRes.json();
-        const translationData = await translationRes.json();
-        const tafsirData = await tafsirRes.json();
-
-        const ayah = ayahData.data;
-        const translation = translationData.data;
-        const tafsirText = tafsirData.data ? tafsirData.data.text : null;
-
-        if (!ayah) {
-            tafsirContent.innerHTML = '<div class="empty-state">আয়াত খুঁজে পাওয়া যায়নি।</div>';
-            return;
-        }
-
-        let tafsirHtml = '';
-
-        if (tafsirText) {
-            tafsirHtml = `<div class="tafsir-source-block">
-                    <h4>তাফসীর</h4>
-                    <p>${tafsirText}</p>
-                </div>`;
-        } else {
-            // Fallback: try to fetch and parse HadithBD tafsir page and extract the ayah block
-            try {
-                const hadithUrl = buildHadithbdTafsirUrl(surahNum, ayahNum);
-                const pageRes = await fetch(hadithUrl);
-                const pageText = await pageRes.text();
-                const block = extractHadithbdAyahBlock(pageText, surahNum, ayahNum);
-                if (block && (block.tafsirParagraphs && block.tafsirParagraphs.length > 0)) {
-                    const paragraphsHtml = block.tafsirParagraphs.map(p => `
-                        <div class="tafsir-source-block">
-                            <h4>${p.source}</h4>
-                            <p>${p.text}</p>
-                        </div>
-                    `).join('');
-
-                    tafsirHtml = `
-                        <div class="tafsir-source-block">
-                            <h4>তাফসীর (HadithBD)</h4>
-                        </div>
-                        ${paragraphsHtml}
-                        <p class="tafsir-source-note">উৎস: <a href="${block.sourceUrl}" target="_blank" rel="noopener noreferrer">HadithBD</a></p>
-                    `;
-                } else if (block && block.translations && block.translations.length > 0) {
-                    tafsirHtml = `<div class="tafsir-source-block">
-                        <h4>তাফসীর (উৎসে সারসংক্ষেপ)</h4>
-                        <p>${block.translations.join(' | ')}</p>
-                        <p class="tafsir-source-note">উৎস: <a href="${block.sourceUrl}" target="_blank" rel="noopener noreferrer">HadithBD</a></p>
-                    </div>`;
-                } else {
-                    tafsirHtml = '<div class="empty-state">তাফসীর উপলব্ধ নেই।</div>';
-                }
-            } catch (e) {
-                console.warn('HadithBD fallback failed:', e);
-                tafsirHtml = '<div class="empty-state">তাফসীর উপলব্ধ নেই।</div>';
-            }
-        }
-
-        tafsirContent.innerHTML = `
-            <div class="tafsir-card">
-                <div class="tafsir-ayah-ref">
-                    <strong>সূরা ${surahNum} • আয়াত ${ayahNum}</strong>
-                </div>
-                <p class="tafsir-source-note">তাফসীর উৎস: alQuran.cloud</p>
-                <div class="tafsir-ayah-text" dir="rtl">${ayah.text || ''}</div>
-                <div class="tafsir-translation-list">
-                    <div class="tafsir-translation-line">${translation?.text || 'অনুবাদ পাওয়া যায়নি।'}</div>
-                </div>
-                <div class="tafsir-source-list">
-                    ${tafsirHtml}
-                </div>
-                <div class="tafsir-actions">
-                    <a class="btn btn-secondary" href="https://quran.com/${surahNum}:${ayahNum}" target="_blank" rel="noopener noreferrer">Quran.com এ খুলুন</a>
-                </div>
-            </div>
-        `;
-    } catch (err) {
-        console.error('Failed to load tafsir:', err);
-        tafsirContent.innerHTML = '<div class="empty-state">তাফসীর লোড করা যায়নি। পরে আবার চেষ্টা করুন।</div>';
-    }
-}
-
-// ========================================
-// FAQ
-// ========================================
-
-async function translateTafsir() {
-    const tafsirContent = document.getElementById('tafsirContent');
-
-    if (!tafsirContent) return;
-
-    // gather paragraphs inside source blocks (only tafsir, not verse)
-    const paras = Array.from(tafsirContent.querySelectorAll('.tafsir-source-list .tafsir-source-block p'))
-        .filter(p => p.textContent && p.textContent.trim().length > 0);
-
-    if (paras.length === 0) {
-        showNotification('কোন তাফসীর পাঠ উপলব্ধ নেই অনুবাদের জন্য।');
-        return;
-    }
-
-    // translate using MyMemory API (free, no API key required)
-    const origBtn = document.getElementById('tafsirTranslateBtn');
-    if (origBtn) { origBtn.disabled = true; origBtn.textContent = 'অনুবাদ হচ্ছে...'; }
-
-    try {
-        for (const p of paras) {
-            const arabicText = p.textContent.trim();
-            
-            // Split text into chunks under 500 chars (MyMemory free limit)
-            const chunks = [];
-            const MAX_CHUNK_SIZE = 450; // slightly under 500 for safety
-            let currentChunk = '';
-            const sentences = arabicText.split(/(?<=[.!?؟۔])\s+/);
-            
-            for (const sentence of sentences) {
-                if ((currentChunk + sentence).length > MAX_CHUNK_SIZE) {
-                    if (currentChunk) chunks.push(currentChunk);
-                    currentChunk = sentence;
-                } else {
-                    currentChunk += (currentChunk ? ' ' : '') + sentence;
-                }
-            }
-            if (currentChunk) chunks.push(currentChunk);
-            
-            // Translate each chunk and combine results
-            const translations = [];
-            for (const chunk of chunks) {
-                try {
-                    const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(chunk)}&langpair=ar|bn`;
-                    const res = await fetch(url);
-                    const data = await res.json();
-                    if (data && data.responseData && data.responseData.translatedText) {
-                        translations.push(data.responseData.translatedText);
-                    }
-                } catch (e) {
-                    console.error('Chunk translation failed:', e);
-                }
-            }
-            
-            if (translations.length > 0) {
-                const fullTranslation = translations.join(' ');
-                const existing = p.parentElement.querySelector('.tafsir-translated-bn');
-                if (existing) existing.remove();
-                const div = document.createElement('div');
-                div.className = 'tafsir-translated-bn';
-                div.style.marginTop = '8px';
-                div.style.padding = '8px';
-                div.style.background = '#f0f7f0';
-                div.style.borderLeft = '4px solid #4CAF50';
-                div.textContent = fullTranslation;
-                p.parentElement.appendChild(div);
-            }
-        }
-        showNotification('তাফসীর অনুবাদ করা হয়েছে।');
-    } catch (err) {
-        console.error('Translation failed', err);
-        showNotification('অনুবাদ ব্যর্থ হয়েছে: ' + (err.message || 'ত্রুটি'));
-    } finally {
-        const btn = document.getElementById('tafsirTranslateBtn');
-        if (btn) { btn.disabled = false; btn.textContent = 'অনুবাদ করুন'; }
-    }
-}
-
-function setupFAQ() {
-    document.querySelectorAll('.faq-question').forEach(btn => {
-        btn.addEventListener('click', function() {
-            const item = this.parentElement;
-            item.classList.toggle('active');
-        });
-    });
-}
-
-// ========================================
-// SCROLL TO TOP
-// ========================================
-
-function setupScrollToTop() {
-    const scrollBtn = document.getElementById('scrollToTop');
-    
-    window.addEventListener('scroll', () => {
-        if (window.pageYOffset > 300) {
-            scrollBtn.classList.add('visible');
-        } else {
-            scrollBtn.classList.remove('visible');
-        }
-    });
-}
-
-function scrollToTop() {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-}
-
-// ========================================
-// UTILITIES
-// ========================================
-
-function showNotification(message) {
-    const notification = document.createElement('div');
-    notification.style.cssText = `
-        position: fixed;
-        top: 100px;
-        right: 20px;
-        background: linear-gradient(135deg, #1B5E20, #2E7D32);
-        color: white;
-        padding: 15px 25px;
-        border-radius: 8px;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-        z-index: 3000;
-        animation: slideIn 0.3s ease;
-        font-family: 'Noto Sans Bengali', sans-serif;
-    `;
-    notification.textContent = message;
-    document.body.appendChild(notification);
-    
+    toast.classList.add('active');
     setTimeout(() => {
-        notification.style.animation = 'slideOut 0.3s ease';
-        setTimeout(() => notification.remove(), 300);
+        toast.classList.remove('active');
     }, 3000);
 }
 
-// ========================================
-// PERIODIC UPDATES
-// ========================================
-
-// Update prayer countdown and realtime clock every second and refresh city timings periodically
-setInterval(() => {
-    updateRealtimeClock();
-    const city = document.getElementById('citySelect')?.value || document.getElementById('prayerCityInput')?.value || 'dhaka';
-    const cached = prayerCache[city];
-    if (cached?.timings) {
-        updateNextPrayer({
-            fajr: cached.timings.Fajr || cached.timings.fajr,
-            dhuhr: cached.timings.Dhuhr || cached.timings.dhuhr,
-            asr: cached.timings.Asr || cached.timings.asr,
-            maghrib: cached.timings.Maghrib || cached.timings.maghrib,
-            isha: cached.timings.Isha || cached.timings.isha,
-        }, city);
-    }
-}, 1000);
-
-setInterval(() => {
-    const city = document.getElementById('citySelect')?.value || document.getElementById('prayerCityInput')?.value || 'dhaka';
-    loadPrayerTimes(city);
-}, 15 * 60 * 1000);
-
-// Update Islamic date daily
-setInterval(() => {
-    updateIslamicDate();
-}, 86400000); // 24 hours
-
-// Load user from localStorage
-function loadUser() {
-    const saved = localStorage.getItem('user');
-    if (saved) {
-        app.user = { ...app.user, ...JSON.parse(saved) };
-        updateAuthUI();
-    }
+// Hijri conversion algorithm
+function gregorianToHijri(date) {
+    const jd = Math.floor(date.getTime() / 86400000) + 2440588 - 0.5;
+    const l = Math.floor(jd) - 1948440 + 385;
+    const n = Math.floor((l - 1) / 10631);
+    const r = l - 1 - 10631 * n;
+    let y = 30 * n + Math.floor((30 * r + 15) / 10631) + 1;
+    let m = Math.floor((11 * (r - Math.floor((10631 * (y - 30 * n - 1) + 15) / 30)) + 3) / 11) + 1;
+    let d = r - Math.floor((10631 * (y - 30 * n - 1) + 15) / 30) - Math.floor((29.5001 * (m - 1))) + 1;
+    
+    return { day: Math.max(1, d), month: Math.max(1, m), year: y };
 }
-
-// ========================================
-// INITIALIZATION COMPLETION
-// ========================================
-
-// Load user data and update auth UI when page loads
-window.addEventListener('load', () => {
-    loadUser();
-});
-
-console.log('Bangla Islamic Daily Assistant loaded successfully!');
